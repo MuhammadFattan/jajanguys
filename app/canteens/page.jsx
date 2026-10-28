@@ -31,7 +31,7 @@ export default function CanteensPage() {
         <EmptyState
           icon={Store}
           title="Belum ada kantin"
-          description="Data kantin akan muncul setelah ditambahkan oleh admin."
+          description="Kantin akan tampil setelah pemilik mendaftar dan pengajuannya disetujui."
         />
       )}
       <div style={{ marginTop: 28 }} className="pickup-note">

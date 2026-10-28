@@ -9,9 +9,8 @@ import { useStore } from "@/context/StoreContext";
 
 export default function OwnerDashboard() {
   const { currentUser, owners, canteens, products, orders } = useStore();
-  const owner = owners.find((item) => item.id === currentUser?.id) || owners[0];
-  const canteen =
-    canteens.find((item) => item.ownerId === owner?.id) || canteens[0];
+  const owner = owners.find((item) => item.id === currentUser?.id);
+  const canteen = canteens.find((item) => item.ownerId === owner?.id);
   const canteenOrders = orders.filter((item) => item.canteenId === canteen?.id);
   const canteenProducts = products.filter(
     (item) => item.canteenId === canteen?.id,

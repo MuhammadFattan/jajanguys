@@ -24,59 +24,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.demo-accounts {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
-.demo-accounts summary {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #69768b;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-.demo-account-list {
-  display: grid;
-  gap: 5px;
-  margin-top: 9px;
-}
-.demo-account-list button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  background: #fff;
-  border-radius: 9px;
-  text-align: left;
-  color: var(--navy);
-}
-.demo-account-list button:hover {
-  background: #f6f7f9;
-}
-.demo-account-list b,
-.demo-account-list small {
-  display: block;
-}
-.demo-account-list b {
-  font-size: 11px;
-}
-.demo-account-list small,
-.demo-credentials {
-  font-size: 9px;
-  color: var(--muted);
-  margin-top: 3px;
-}
-.demo-credentials {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 9px;
-}
 .signup-card {
   max-width: 690px;
 }
@@ -120,55 +67,6 @@
   font-size: 10px;
   color: var(--muted);
   margin: 6px 0 0;
-}
-.file-upload {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 11px;
-  border: 1px dashed #b9c3d2;
-  border-radius: 10px;
-  color: var(--navy);
-  font-size: 11px;
-  cursor: pointer;
-  overflow: hidden;
-}
-.file-upload input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.file-upload span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ktp-warning {
-  display: flex;
-  gap: 9px;
-  align-items: flex-start;
-  margin-top: 14px;
-  padding: 11px;
-  border-radius: 9px;
-  background: var(--amber-soft);
-  color: #805711;
-  font-size: 10px;
-  line-height: 1.5;
-}
-.ktp-warning svg {
-  flex: 0 0 auto;
-}
-.ktp-preview {
-  display: block;
-  width: min(100%, 280px);
-  max-height: 190px;
-  object-fit: contain;
-  object-position: left center;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  margin-top: 12px;
 }
 .fulfillment-options {
   display: grid;
@@ -307,8 +205,7 @@
 }
 .application-details {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 0.45fr);
-  gap: 19px;
+  grid-template-columns: 1fr;
   padding-top: 15px;
 }
 .application-person p {
@@ -335,36 +232,6 @@
   white-space: pre-line;
   line-height: 1.6;
 }
-.application-document img {
-  width: 100%;
-  max-height: 250px;
-  object-fit: contain;
-  background: #f5f6f8;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.application-document small {
-  display: block;
-  color: var(--muted);
-  font-size: 9px;
-  margin-top: 5px;
-  overflow-wrap: anywhere;
-}
-.application-no-document {
-  min-height: 150px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px dashed #cdd4df;
-  border-radius: 8px;
-  color: #7a879a;
-  font-size: 10px;
-}
-.application-no-document svg {
-  color: #9aa5b4;
-}
 @media (max-width: 760px) {
   .fulfillment-options {
     grid-template-columns: 1fr;
@@ -381,9 +248,6 @@
   }
   .application-details {
     grid-template-columns: 1fr;
-  }
-  .application-document {
-    max-width: 320px;
   }
   .signup-role-switch button {
     font-size: 10px;

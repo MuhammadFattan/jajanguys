@@ -6,7 +6,7 @@
 A contemporary campus marketplace that combines the clarity of a university service with the warmth of Indonesian food photography. It is an original design, not a clone of a food-delivery brand.
 
 ### Core principles
-Make finding familiar food fast; show price, location and availability clearly; keep the shopper flow comfortable on a phone; use practical data density in owner/admin pages without turning the product into a CRUD dashboard; show action feedback immediately; keep all prototype functionality honest about its local-demo nature.
+Make finding familiar food fast; show price, location and availability clearly; keep the shopper flow comfortable on a phone; use practical data density in owner/admin pages without turning the product into a CRUD dashboard; show action feedback immediately; keep all account and order workflows connected to the production backend.
 
 ### Color philosophy
 Use deep ink/navy (`#101C3A`) and a slightly lighter blue (`#1D3260`) for the primary brand and navigation, warm ivory (`#F8F7F3`) for the application canvas, white cards, and a lively but restrained chili/coral orange (`#EE7046`) for food/action accents. Use muted slate for secondary text, green for open/available states, amber for waiting, and red only for cancellation/destructive states. Ensure text contrast remains accessible.
@@ -15,10 +15,10 @@ Use deep ink/navy (`#101C3A`) and a slightly lighter blue (`#1D3260`) for the pr
 Responsive content-first storefront. On desktop, use a centered wide content grid with a spacious promotional hero, search/categories, then editorially grouped canteens and products. On mobile, keep the header compact, search easy to reach, cards in a naturally scrollable single/two-column rhythm, and cart access prominent. Owner/admin areas use a slim navy-accented sidebar on desktop and a collapsible/stacked navigation on narrow screens; tables become readable stacked cards on phones.
 
 ### Signature elements
-An original simple campus-food mark combining a rounded serving cloche/plate silhouette with a small geometric roof/book accent, using navy and coral shapes with generous negative space. Pair it with the wordmark “Kantin Raden Fatah”. Product cards use image-first crops, a clear product name/price hierarchy, canteen metadata, small dummy-rating treatment, and an accessible compact add control. Use a light editorial label chip for categories and understated open/closed/status pills.
+An original simple campus-food mark combining a rounded serving cloche/plate silhouette with a small geometric roof/book accent, using navy and coral shapes with generous negative space. Pair it with the wordmark “Kantin Raden Fatah”. Product cards use image-first crops, a clear product name/price hierarchy, canteen metadata, and an accessible compact add control. Use a light editorial label chip for categories and understated open/closed/status pills.
 
 ### Interaction philosophy
-Search and category chips update results immediately. Adding to cart gives a visible toast and a persistent cart count. Quantity and order status actions update the shared demo state immediately. Forms validate inline; confirmation is required only for destructive demo actions. Empty states explain the next action. Avoid hidden critical controls, ambiguous payment affordances, or any implication of delivery or real authentication.
+Search and category chips update results immediately. Adding to cart gives a visible toast and a persistent cart count. Quantity and order status actions update shared server data. Forms validate inline; confirmation is required for destructive actions. Empty states explain the next action. Avoid hidden critical controls or ambiguous payment affordances.
 
 ### Animation
 Use brief color/border/shadow transitions on interactive cards and buttons, subtle fade/slide-in for drawers/dialogs and toasts, and restrained press feedback. Respect reduced-motion preferences; don't make motion necessary to understand status.

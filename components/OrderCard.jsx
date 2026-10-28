@@ -6,12 +6,6 @@ import { formatDate, formatRupiah } from "@/lib/utils";
 export default function OrderCard({ order, canteen, showCustomer = false }) {
   const displayStatus =
     order.status === "Menunggu" ? "Menunggu Konfirmasi" : order.status;
-  const fulfillment =
-    order.fulfillmentMethod === "delivery"
-      ? `Diantar · ${order.deliveryAddress}`
-      : order.fulfillmentMethod === "dine-in"
-        ? `Makan di tempat · ${order.partySize} kursi`
-        : "Ambil di kantin";
   return (
     <article className="order-card">
       <div className="order-card-head">
@@ -43,7 +37,7 @@ export default function OrderCard({ order, canteen, showCustomer = false }) {
       </div>
       <div className="order-card-footer">
         <div className="order-card-total">
-          <span className="order-fulfillment-label">{fulfillment}</span>
+          <span className="order-fulfillment-label">Ambil di kantin</span>
           <strong>{formatRupiah(order.total)}</strong>
         </div>
         <Link className="text-link" href={`/orders/${order.id}`}>

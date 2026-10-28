@@ -19,7 +19,7 @@ export default function OwnerApplicationsPage() {
   const [showReviewed, setShowReviewed] = useState(false);
   const applications = owners.filter((owner) =>
     showReviewed
-      ? ["Aktif", "Ditolak"].includes(owner.status)
+      ? ["Aktif", "Nonaktif", "Ditolak"].includes(owner.status)
       : owner.status === "Menunggu Verifikasi",
   );
 
@@ -32,7 +32,7 @@ export default function OwnerApplicationsPage() {
       confirmLabel: approved ? "Setujui" : "Tolak",
       danger: !approved,
     });
-    if (yes) reviewOwner(owner.id, approved);
+    if (yes) await reviewOwner(owner.id, approved);
   }
 
   return (
@@ -40,7 +40,7 @@ export default function OwnerApplicationsPage() {
       <PageHeading
         eyebrow="Pemeriksaan pendaftaran"
         title="Verifikasi pemilik kantin"
-        description="Periksa kecocokan data pemilik, nomor KTP, produk, dan lokasi sebelum aktivasi."
+        description="Periksa data usaha dan menu yang diajukan sebelum aktivasi."
       />
       <div className="console-filter-row">
         <label className="check-row">
@@ -97,7 +97,6 @@ export default function OwnerApplicationsPage() {
                       {owner.phone}
                     </p>
                     <p>Username: @{owner.username}</p>
-                    <p>Nomor KTP: {owner.ktpNumber || "Tidak disediakan"}</p>
                     <p>
                       <Store size={15} />
                       <b>{canteen?.name || "Nama usaha belum tersedia"}</b>
@@ -106,31 +105,10 @@ export default function OwnerApplicationsPage() {
                       <MapPin size={15} />
                       {canteen?.location || "Lokasi belum tersedia"}
                     </p>
-                    <p>Kapasitas: {canteen?.maxSeats || 0} kursi</p>
-                    <h3>Produk yang didaftarkan</h3>
+                    <h3>Produk yang diajukan</h3>
                     <p className="application-products">
                       {owner.applicationProducts || "Tidak ada data produk."}
                     </p>
-                  </div>
-                  <div className="application-document">
-                    {owner.ktpPreview ? (
-                      <a
-                        href={owner.ktpPreview}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <img
-                          src={owner.ktpPreview}
-                          alt={`Foto KTP ${owner.name}`}
-                        />
-                      </a>
-                    ) : (
-                      <div className="application-no-document">
-                        <ClipboardCheck size={24} />
-                        <span>Foto identitas tidak tersedia</span>
-                      </div>
-                    )}
-                    <small>{owner.ktpFileName || "Bukti identitas"}</small>
                   </div>
                 </div>
               </article>

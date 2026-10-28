@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Building2,
   GraduationCap,
-  ShieldAlert,
   Store,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
@@ -16,37 +15,44 @@ import { Button, FormField } from "@/components/ui";
 const initial = {
   role: "student",
   name: "",
+  email: "",
   username: "",
   password: "",
   confirmPassword: "",
   phone: "",
-  ktpNumber: "",
   canteenName: "",
   location: "",
   description: "",
   products: "",
-  maxSeats: "10",
 };
 
 export default function SignupPage() {
   const router = useRouter();
   const { registerStudent, registerOwner, notify } = useStore();
   const [values, setValues] = useState(initial);
+  const [submitting, setSubmitting] = useState(false);
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (values.password !== values.confirmPassword) {
       notify("Konfirmasi kata sandi belum cocok.", "error");
       return;
     }
-    if (values.role === "student") {
-      if (registerStudent(values)) router.push("/");
-      return;
+    setSubmitting(true);
+    try {
+      const result =
+        values.role === "student"
+          ? await registerStudent(values)
+          : await registerOwner(values);
+      if (result === "signed-in")
+        router.push(values.role === "student" ? "/" : "/login");
+      else if (result === "confirmation-required") router.push("/login");
+    } finally {
+      setSubmitting(false);
     }
-    if (registerOwner(values)) router.push("/login");
   }
 
   return (
@@ -122,6 +128,17 @@ export default function SignupPage() {
                 onChange={(event) => update("phone", event.target.value)}
               />
             </FormField>
+            <FormField id="signup-email" label="Email" required>
+              <input
+                className="field-input"
+                id="signup-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={values.email}
+                onChange={(event) => update("email", event.target.value)}
+              />
+            </FormField>
             <FormField id="signup-username" label="Username" required>
               <input
                 className="field-input"
@@ -144,7 +161,7 @@ export default function SignupPage() {
                 id="signup-password"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 autoComplete="new-password"
                 value={values.password}
                 onChange={(event) => update("password", event.target.value)}
@@ -160,7 +177,7 @@ export default function SignupPage() {
                 id="signup-confirm-password"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 autoComplete="new-password"
                 value={values.confirmPassword}
                 onChange={(event) =>
@@ -173,24 +190,14 @@ export default function SignupPage() {
             <>
               <div className="signup-section-divider">
                 <h2>
-                  <ShieldAlert size={17} />
                   Verifikasi pemilik
                 </h2>
-                <p>Pengajuan diperiksa admin sebelum akun kantin aktif.</p>
+                <p>
+                  Admin meninjau informasi usaha sebelum kantin dapat menerima
+                  pesanan.
+                </p>
               </div>
               <div className="form-grid">
-                <FormField id="signup-ktp-number" label="Nomor KTP" required>
-                  <input
-                    className="field-input"
-                    id="signup-ktp-number"
-                    required
-                    minLength={8}
-                    value={values.ktpNumber}
-                    onChange={(event) =>
-                      update("ktpNumber", event.target.value)
-                    }
-                  />
-                </FormField>
                 <FormField
                   id="signup-canteen-name"
                   label="Nama kantin / usaha"
@@ -214,22 +221,6 @@ export default function SignupPage() {
                     value={values.location}
                     onChange={(event) => update("location", event.target.value)}
                     placeholder="Gedung, fakultas, atau area"
-                  />
-                </FormField>
-                <FormField
-                  id="signup-max-seats"
-                  label="Kapasitas kursi"
-                  required
-                >
-                  <input
-                    className="field-input"
-                    id="signup-max-seats"
-                    type="number"
-                    required
-                    min="1"
-                    max="300"
-                    value={values.maxSeats}
-                    onChange={(event) => update("maxSeats", event.target.value)}
                   />
                 </FormField>
                 <div className="span-two">
@@ -270,9 +261,14 @@ export default function SignupPage() {
           <Button
             type="submit"
             size="lg"
+            disabled={submitting}
             style={{ width: "100%", marginTop: 21 }}
           >
-            {values.role === "owner" ? "Kirim pendaftaran" : "Buat akun"}
+            {submitting
+              ? "Memproses..."
+              : values.role === "owner"
+                ? "Kirim pendaftaran"
+                : "Buat akun"}
           </Button>
         </form>
         <div className="signup-prompt">

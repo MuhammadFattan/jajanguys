@@ -18,9 +18,8 @@ export default function OwnerProductsPage() {
     deleteProduct,
     requestConfirmation,
   } = useStore();
-  const owner = owners.find((item) => item.id === currentUser?.id) || owners[0];
-  const canteen =
-    canteens.find((item) => item.ownerId === owner?.id) || canteens[0];
+  const owner = owners.find((item) => item.id === currentUser?.id);
+  const canteen = canteens.find((item) => item.ownerId === owner?.id);
   const [query, setQuery] = useState("");
   const menu = useMemo(
     () =>
@@ -36,7 +35,7 @@ export default function OwnerProductsPage() {
   async function remove(product) {
     const yes = await requestConfirmation({
       title: "Hapus produk?",
-      description: `${product.name} akan dihapus dari menu demo.`,
+      description: `${product.name} akan dihapus dari menu kantin.`,
       confirmLabel: "Hapus produk",
       danger: true,
     });
@@ -62,7 +61,7 @@ export default function OwnerProductsPage() {
         <div className="console-panel-head">
           <div>
             <h2>Daftar menu</h2>
-            <p>{menu.length} produk · data demo tersimpan di browser.</p>
+            <p>{menu.length} produk di menu kantin.</p>
           </div>
         </div>
         <div className="console-filter-row">

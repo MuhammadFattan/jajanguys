@@ -9,20 +9,22 @@ export default function GlobalChrome({ children }) {
   const pathname = usePathname() || "/";
   const isConsole =
     pathname.startsWith("/admin") || pathname.startsWith("/owner");
-  const { resetDemo, requestConfirmation } = useStore();
-  async function confirmReset() {
-    const confirmed = await requestConfirmation({
-      title: "Reset data demo?",
-      description:
-        "Perubahan lokal akan dihapus dan seluruh data kembali ke contoh awal.",
-      confirmLabel: "Reset data",
-      danger: true,
-    });
-    if (confirmed) resetDemo();
-  }
+  const { backendStatus, backendError } = useStore();
   return (
     <>
       {!isConsole && <Navbar />}
+      {backendStatus !== "ready" && (
+        <div className="backend-notice" role="status">
+          <strong>
+            {backendStatus === "loading"
+              ? "Menghubungkan ke layanan..."
+              : backendStatus === "unconfigured"
+                ? "Aplikasi belum dikonfigurasi"
+                : "Layanan tidak dapat dihubungi"}
+          </strong>
+          <span>{backendError || "Memuat data aplikasi."}</span>
+        </div>
+      )}
       <main className={isConsole ? "console-main" : "storefront-main"}>
         {children}
       </main>
@@ -31,13 +33,6 @@ export default function GlobalChrome({ children }) {
           <div className="footer-inner">
             <span>© 2026 JajanGuys</span>
             <span>UMKM lokal, semangat kampus.</span>
-            <button
-              type="button"
-              className="footer-reset"
-              onClick={confirmReset}
-            >
-              Reset data demo
-            </button>
           </div>
         </footer>
       )}

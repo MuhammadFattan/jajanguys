@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { MapPin, Plus, Star } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import FoodImage from "@/components/FoodImage";
 import { useStore } from "@/context/StoreContext";
 import { formatRupiah } from "@/lib/utils";
 
 export default function ProductCard({ product, canteen, compact = false }) {
   const { addToCart } = useStore();
+  const canOrder = product.available && canteen?.status === "Buka";
   return (
     <article
       className={`product-card card-hover ${compact ? "product-card-compact" : ""}`}
@@ -29,10 +30,6 @@ export default function ProductCard({ product, canteen, compact = false }) {
           <Link href={`/products/${product.id}`}>
             <h3>{product.name}</h3>
           </Link>
-          <span className="product-rating">
-            <Star size={13} fill="currentColor" />
-            {product.rating || "4.7"}
-          </span>
         </div>
         <Link
           href={`/canteens/${canteen?.id || product.canteenId}`}
@@ -46,10 +43,16 @@ export default function ProductCard({ product, canteen, compact = false }) {
           <button
             className="add-button"
             aria-label={`Tambah ${product.name} ke keranjang`}
-            disabled={!product.available}
+            disabled={!canOrder}
             onClick={() => addToCart(product.id)}
           >
-            {product.available ? <Plus size={18} /> : "Habis"}
+            {canOrder ? (
+              <Plus size={18} />
+            ) : canteen?.status !== "Buka" ? (
+              "Tutup"
+            ) : (
+              "Habis"
+            )}
           </button>
         </div>
       </div>

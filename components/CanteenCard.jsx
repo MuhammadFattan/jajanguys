@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapPin, Package, Star } from "lucide-react";
+import { MapPin, Package } from "lucide-react";
 import FoodImage from "@/components/FoodImage";
 import { StatusBadge } from "@/components/ui";
 
@@ -9,10 +9,6 @@ export default function CanteenCard({ canteen, productCount = 0 }) {
       <div className="canteen-card-image">
         <FoodImage src={canteen.image} alt={canteen.name} />
         <StatusBadge status={canteen.status} />
-        <span className="rating-pill">
-          <Star size={13} fill="currentColor" />
-          {canteen.rating}
-        </span>
       </div>
       <div className="canteen-card-body">
         <h3>{canteen.name}</h3>

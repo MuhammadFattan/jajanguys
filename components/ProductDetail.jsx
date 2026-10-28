@@ -9,7 +9,6 @@ import {
   Minus,
   Plus,
   ShieldCheck,
-  Star,
 } from "lucide-react";
 import FoodImage from "@/components/FoodImage";
 import { Button, EmptyState } from "@/components/ui";
@@ -29,11 +28,12 @@ export default function ProductDetail({ productId }) {
         </Link>
         <EmptyState
           title="Produk tidak ditemukan"
-          description="Produk ini mungkin belum tersedia di data demo."
+          description="Produk tidak tersedia atau sudah tidak aktif."
         />
       </div>
     );
   const canteen = canteens.find((item) => item.id === product.canteenId);
+  const canOrder = product.available && canteen?.status === "Buka";
   return (
     <div className="page-container">
       <Link
@@ -50,13 +50,6 @@ export default function ProductDetail({ productId }) {
         <div className="product-detail-copy">
           <span className="eyebrow">{product.tag || "Menu kantin"}</span>
           <h1>{product.name}</h1>
-          <div className="product-rating">
-            <Star size={16} fill="currentColor" />
-            {product.rating || "4.7"}{" "}
-            <span style={{ color: "#9aa3b2", fontWeight: 500 }}>
-              · Pilihan mahasiswa
-            </span>
-          </div>
           <p className="product-price-large">{formatRupiah(product.price)}</p>
           <p className="product-description">{product.description}</p>
           <div className="product-info-box">
@@ -90,10 +83,10 @@ export default function ProductDetail({ productId }) {
             <Button
               variant="accent"
               size="lg"
-              disabled={!product.available}
+              disabled={!canOrder}
               onClick={() => addToCart(product.id, quantity)}
             >
-              {product.available ? (
+              {canOrder ? (
                 <>
                   <Plus size={17} />
                   Tambah ke Keranjang

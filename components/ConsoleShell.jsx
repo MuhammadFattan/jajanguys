@@ -11,7 +11,6 @@ import {
   Store,
   Users,
   ClipboardList,
-  UserRound,
   Menu,
   BadgeCheck,
 } from "lucide-react";
@@ -46,12 +45,12 @@ export default function ConsoleShell({ type = "owner", title, children }) {
     : currentUser;
   const activeOwner = owners.find((owner) => owner.id === currentUser?.id);
   const canAccess = isAdmin
-    ? currentUser?.role === "admin"
+    ? currentUser?.role === "admin" && currentUser.status === "Aktif"
     : currentUser?.role === "owner" &&
       activeOwner?.status === "Aktif" &&
       canteens.some((canteen) => canteen.ownerId === activeOwner.id);
 
-  function leaveDemo() {
+  function leaveWorkspace() {
     signOut();
     router.push("/login");
   }
@@ -63,8 +62,8 @@ export default function ConsoleShell({ type = "owner", title, children }) {
           <span className="access-icon">
             <Store size={22} />
           </span>
-          <h1>Memuat demo…</h1>
-          <p>Memeriksa sesi dan data demo.</p>
+          <h1>Memuat akun…</h1>
+          <p>Memeriksa sesi dan data kantin.</p>
         </div>
       </main>
     );
@@ -75,14 +74,16 @@ export default function ConsoleShell({ type = "owner", title, children }) {
           <span className="access-icon">
             <Store size={22} />
           </span>
-          <span className="eyebrow">Mode demonstrasi</span>
+          <span className="eyebrow">Akses terbatas</span>
           <h1>Akses {roleLabel}</h1>
           <p>
-            Pilih peran {isAdmin ? "Admin" : "Pemilik Kantin"} yang sesuai untuk
-            membuka workspace ini. Akun pemilik nonaktif tidak dapat masuk.
+            {currentUser?.role === "owner" &&
+            currentUser.status === "Menunggu Verifikasi"
+              ? "Pendaftaran kantin masih menunggu verifikasi admin."
+              : `Masuk dengan akun ${roleLabel.toLowerCase()} yang aktif untuk membuka workspace ini.`}
           </p>
           <Link href="/login" className="button button-primary button-md">
-            Pilih peran demo
+            Masuk dengan akun lain
           </Link>
           <Link href="/" className="access-back-link">
             Kembali ke beranda
@@ -129,23 +130,8 @@ export default function ConsoleShell({ type = "owner", title, children }) {
             );
           })}
         </nav>
-        {!isAdmin && (
-          <Link href="/admin" className="console-nav external-link">
-            <Users size={18} />
-            <span>Demo Admin</span>
-          </Link>
-        )}
         <div className="sidebar-bottom">
-          <div className="demo-note">
-            <span className="demo-note-icon">
-              <UserRound size={16} />
-            </span>
-            <span>
-              <b>Mode demonstrasi</b>
-              <small>Data tersimpan di browser</small>
-            </span>
-          </div>
-          <button type="button" className="logout-link" onClick={leaveDemo}>
+          <button type="button" className="logout-link" onClick={leaveWorkspace}>
             <LogOut size={17} />
             Keluar
           </button>
@@ -169,11 +155,11 @@ export default function ConsoleShell({ type = "owner", title, children }) {
             <ChevronRight size={14} />
             {title}
           </div>
-          <Link href="/login" className="console-profile">
+          <Link href={isAdmin ? "/admin" : "/owner/profile"} className="console-profile">
             <span className="avatar-mini">{activeUser?.name?.[0] || "U"}</span>
             <span>
               {activeUser?.name ||
-                (isAdmin ? "Admin Kantin" : "Pilih akun demo")}
+                (isAdmin ? "Admin Kantin" : "Pemilik Kantin")}
             </span>
           </Link>
         </header>

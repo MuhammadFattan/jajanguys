@@ -6,38 +6,29 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
-  LockKeyhole,
-  UserRound,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { Button, FormField } from "@/components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { accounts, authenticate, currentUser } = useStore();
-  const [values, setValues] = useState({ username: "", password: "" });
+  const { authenticate } = useStore();
+  const [values, setValues] = useState({ email: "", password: "" });
 
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (!authenticate(values.username, values.password)) return;
-    const account = accounts.find(
-      (item) =>
-        item.username.toLowerCase() === values.username.trim().toLowerCase(),
-    );
+    const account = await authenticate(values.email, values.password);
+    if (!account) return;
     router.push(
-      account?.role === "owner"
+      account.role === "owner"
         ? "/owner"
-        : account?.role === "admin"
+        : account.role === "admin"
           ? "/admin"
           : "/",
     );
-  }
-  function useDemo(account) {
-    setValues({ username: account.username, password: "demo123" });
   }
 
   return (
@@ -61,18 +52,18 @@ export default function LoginPage() {
         <span className="eyebrow">Selamat datang</span>
         <h1>Masuk</h1>
         <p className="login-lede">
-          Gunakan akun mahasiswa/staf, pemilik kantin, atau admin yang sudah
-          terdaftar.
+          Masuk menggunakan email dan kata sandi akun terdaftar.
         </p>
         <form onSubmit={submit} className="login-form">
-          <FormField id="login-username" label="Username" required>
+          <FormField id="login-email" label="Email" required>
             <input
               className="field-input"
-              id="login-username"
-              autoComplete="username"
+              id="login-email"
+              type="email"
+              autoComplete="email"
               required
-              value={values.username}
-              onChange={(event) => update("username", event.target.value)}
+              value={values.email}
+              onChange={(event) => update("email", event.target.value)}
             />
           </FormField>
           <FormField id="login-password" label="Kata sandi" required>
@@ -95,47 +86,10 @@ export default function LoginPage() {
           </Button>
         </form>
         <div className="signup-prompt">
-          Belum punya akun? <Link href="/signup">Daftar sekarang</Link>
+          <Link href="/forgot-password">Lupa kata sandi?</Link>
         </div>
-        <details className="demo-accounts">
-          <summary>
-            <UserRound size={14} />
-            Akun demo
-          </summary>
-          <div className="demo-account-list">
-            {accounts
-              .filter((account) => account.password === "demo123")
-              .map((account) => (
-                <button
-                  key={account.id}
-                  type="button"
-                  onClick={() => useDemo(account)}
-                >
-                  <span>
-                    <b>{account.name}</b>
-                    <small>
-                      {account.username} ·{" "}
-                      {account.role === "student"
-                        ? "Mahasiswa/staf"
-                        : account.role === "owner"
-                          ? "Pemilik kantin"
-                          : "Admin"}
-                    </small>
-                  </span>
-                  <ArrowRight size={14} />
-                </button>
-              ))}
-          </div>
-          <small className="demo-credentials">
-            <LockKeyhole size={12} /> Kata sandi akun demo: demo123
-          </small>
-        </details>
-        <div className="demo-disclaimer">
-          <Building2 size={15} />
-          <span>
-            Prototipe ini menyimpan data akun secara lokal di browser, bukan
-            autentikasi server produksi.
-          </span>
+        <div className="signup-prompt">
+          Belum punya akun? <Link href="/signup">Daftar sekarang</Link>
         </div>
       </div>
     </div>

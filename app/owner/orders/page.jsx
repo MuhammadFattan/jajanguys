@@ -7,7 +7,6 @@ import {
   Clock3,
   PackageCheck,
   Store,
-  Truck,
 } from "lucide-react";
 import ConsoleShell from "@/components/ConsoleShell";
 import { Button, EmptyState, PageHeading, StatusBadge } from "@/components/ui";
@@ -17,23 +16,14 @@ import { formatDate, formatRupiah } from "@/lib/utils";
 
 function nextAction(order) {
   if (order.status === "Menunggu") return ["Diproses", "Terima Pesanan"];
-  if (order.status === "Diproses")
-    return order.fulfillmentMethod === "delivery"
-      ? ["Siap Diantar", "Pesanan Siap"]
-      : ["Siap Diambil", "Siap Diambil"];
+  if (order.status === "Diproses") return ["Siap Diambil", "Siap Diambil"];
   if (order.status === "Siap Diambil") return ["Selesai", "Selesaikan Pesanan"];
-  if (order.status === "Siap Diantar")
-    return ["Dalam Pengantaran", "Mulai Pengantaran"];
-  if (order.status === "Dalam Pengantaran")
-    return ["Selesai", "Selesaikan Pesanan"];
   return null;
 }
 const icons = {
   Menunggu: Clock3,
   Diproses: ClipboardList,
   "Siap Diambil": PackageCheck,
-  "Siap Diantar": PackageCheck,
-  "Dalam Pengantaran": Truck,
 };
 
 export default function OwnerOrdersPage() {
@@ -45,9 +35,8 @@ export default function OwnerOrdersPage() {
     updateOrderStatus,
     requestConfirmation,
   } = useStore();
-  const owner = owners.find((item) => item.id === currentUser?.id) || owners[0];
-  const canteen =
-    canteens.find((item) => item.ownerId === owner?.id) || canteens[0];
+  const owner = owners.find((item) => item.id === currentUser?.id);
+  const canteen = canteens.find((item) => item.ownerId === owner?.id);
   const [filter, setFilter] = useState("Semua");
   const menu = useMemo(
     () =>
@@ -89,8 +78,6 @@ export default function OwnerOrdersPage() {
           <option>Menunggu</option>
           <option>Diproses</option>
           <option>Siap Diambil</option>
-          <option>Siap Diantar</option>
-          <option>Dalam Pengantaran</option>
           <option>Selesai</option>
           <option>Dibatalkan</option>
         </select>
@@ -127,15 +114,8 @@ export default function OwnerOrdersPage() {
                 </div>
                 <div className="order-fulfillment-summary">
                   <b>
-                    {order.fulfillmentMethod === "delivery"
-                      ? "Diantar"
-                      : order.fulfillmentMethod === "dine-in"
-                        ? `Makan di tempat · ${order.partySize} kursi`
-                        : "Ambil di kantin"}
+                    Ambil di kantin
                   </b>
-                  {order.fulfillmentMethod === "delivery" && (
-                    <span>{order.deliveryAddress}</span>
-                  )}
                 </div>
                 <div className="console-order-items">
                   {order.items.map((item, index) => (

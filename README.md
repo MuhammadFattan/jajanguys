@@ -1,6 +1,43 @@
-# Kantin Raden Fatah — Demo Sistem Informasi Penjualan UMKM
+# JajanGuys — Pemesanan Kantin Kampus
 
-Prototype food-ordering untuk UMKM kantin UIN Raden Fatah Palembang. Aplikasi menggunakan Next.js App Router, React, JavaScript dan Tailwind CSS. Katalog, akun, pengajuan pemilik, keranjang dan pesanan disimpan secara lokal di browser; belum memerlukan backend atau database.
+Marketplace kantin kampus berbasis Next.js. Katalog, akun, pemilik, dan pesanan disimpan di Supabase; kata sandi ditangani Supabase Auth. Keranjang saja yang disimpan di perangkat pengguna.
+
+## Prasyarat
+
+- Node.js 20.9 atau lebih baru
+- Proyek Supabase
+- Email provider/SMTP yang telah dikonfigurasi untuk autentikasi dan undangan pemilik
+
+## Menyiapkan Supabase
+
+1. Buat proyek Supabase baru.
+2. Jalankan seluruh isi [`supabase/schema.sql`](./supabase/schema.sql) sekali melalui SQL Editor proyek.
+3. Di **Authentication → URL Configuration**, set **Site URL** ke URL aplikasi dan tambahkan URL `/login` serta `/reset-password` sebagai redirect yang diizinkan.
+4. Di pengaturan Authentication, atur konfirmasi email dan SMTP sesuai kebutuhan produksi. Untuk produksi, gunakan SMTP yang terverifikasi, bukan layanan email uji bawaan.
+5. Daftarkan akun admin awal melalui pendaftaran aplikasi. Setelah akun tercatat di Supabase, ubah role akun tersebut dari SQL Editor:
+
+   ```sql
+   update public.profiles
+   set role = 'admin'
+   where id = (
+     select id
+     from auth.users
+     where email = lower('admin@domain-kampus.ac.id')
+   );
+   ```
+
+   Ganti alamat email contoh dengan alamat admin sebenarnya. Jangan berikan akses admin melalui metadata pendaftaran.
+
+## Environment
+
+Salin `.env.example` menjadi `.env.local`, lalu isi URL dan anon key dari **Project Settings → API**. `SUPABASE_SERVICE_ROLE_KEY` hanya digunakan server untuk mengirim undangan pemilik. Jangan pernah memberi awalan `NEXT_PUBLIC_` pada service-role key atau memasukkannya ke browser/repository.
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
+```
+
+`.env.local` tidak boleh di-commit.
 
 ## Menjalankan
 
@@ -9,21 +46,18 @@ npm install
 npm run dev
 ```
 
-Buka alamat yang ditampilkan Next.js (default `http://localhost:3000`). Untuk platform Manus Preview, gunakan link Preview yang disediakan untuk proyek.
+Buka `http://localhost:3000`. Untuk production, jalankan `npm run build` lalu `npm run start`, atau deploy ke hosting yang menjalankan Next.js server (misalnya Vercel atau Node.js). Aplikasi menggunakan Route Handler untuk undangan akun; static export tidak didukung.
 
-## Akun dan peran
+## Alur akun dan pesanan
 
-- Masuk melalui `/login` menggunakan username dan kata sandi.
-- Akun contoh memakai kata sandi `demo123`: `mahasiswa`, `admin`, `sitikantin`, `ahmadkantin`, `kantinekonomi`, `kantinsyariah`, dan `kantinperpus`.
-- Mahasiswa/staf dapat mendaftar sendiri melalui `/signup`; akun admin tidak dapat dibuat dari halaman pendaftaran.
-- Pemilik kantin mengajukan data diri, nomor KTP, produk, kapasitas kursi, dan lokasi melalui `/signup`. Akun aktif setelah admin menyetujui pengajuan melalui **Admin → Verifikasi**.
-- Pemilik mengatur penerimaan makan di tempat dan kapasitas kursi pada profil kantin. Kursi pesanan aktif mengurangi ketersediaan hingga pesanan selesai atau dibatalkan.
-- Pembeli dapat memilih makan di tempat atau pengantaran. Pemilik memperbarui status order hingga pesanan selesai/diantar.
+- Mahasiswa/staf membuat akun dengan email dan kata sandi. Jika konfirmasi email aktif, akun harus mengonfirmasi tautan email sebelum masuk. Pemulihan kata sandi tersedia dari halaman masuk.
+- Pemilik mendaftar melalui `/signup`; data kantin menunggu keputusan admin. Admin dapat mengundang pemilik melalui dashboard, dan tautan undangan dikirim lewat email.
+- Admin awal harus disiapkan langsung di Supabase seperti langkah di atas. Pendaftaran publik tidak dapat membuat akun admin.
+- Produk hanya dapat dikelola pemilik kantin yang terhubung; RLS Supabase membatasi akses meskipun endpoint dipanggil di luar UI.
+- Pembeli membuat pesanan untuk diambil langsung di kantin. Harga dan ketersediaan diperiksa kembali di database, total dihitung server-side, dan perubahan status pesanan divalidasi server-side.
 
-Tombol **Reset data demo** mengembalikan data contoh.
+## Cakupan layanan
 
-## Batasan demo
+Aplikasi menangani katalog, akun, verifikasi pemilik, dan pemesanan pickup. Pembayaran online, pengantaran/kurir, refund, unggah foto produk, dan notifikasi push belum disediakan. Pembayaran pesanan dilakukan sesuai kesepakatan langsung dengan kantin.
 
-Login dan penyimpanan ini hanya simulasi client-side, bukan autentikasi produksi. Kata sandi dan berkas identitas berada di `localStorage` tanpa enkripsi; jangan gunakan kata sandi atau KTP asli. Untuk penggunaan nyata, pindahkan autentikasi dan data ke backend dengan penyimpanan dokumen yang terlindungi.
-
-Pengantaran dicatat sebagai pilihan layanan dan alamat saja; aplikasi tidak menyediakan kurir, pelacakan GPS, biaya kirim otomatis, atau pembayaran online. Pesanan dibuat untuk satu kantin dalam satu waktu.
+Tidak ada data awal atau akun contoh yang dimuat otomatis. Kantin serta menu mulai ditampilkan setelah pemilik mendaftar, disetujui admin, dan menambahkan produk.

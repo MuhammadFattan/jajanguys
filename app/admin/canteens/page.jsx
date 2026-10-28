@@ -33,7 +33,7 @@ export default function AdminCanteensPage() {
         <EmptyState
           icon={Store}
           title="Belum ada kantin"
-          description="Data kantin akan muncul setelah ditambahkan oleh admin."
+          description="Kantin akan tampil setelah pemilik mendaftar dan pengajuannya disetujui."
         />
       )}
     </ConsoleShell>

@@ -90,9 +90,7 @@ export function StatusBadge({ status }) {
       ? "green"
       : status === "Diproses" ||
           (typeof status === "string" && status.startsWith("Menunggu")) ||
-          status === "Siap Diambil" ||
-          status === "Siap Diantar" ||
-          status === "Dalam Pengantaran"
+          status === "Siap Diambil"
         ? "amber"
         : status === "Dibatalkan" || status === "Nonaktif" || status === "Tutup"
           ? "red"

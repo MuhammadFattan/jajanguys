@@ -20,7 +20,7 @@ export default function AdminDashboard() {
             className="button button-primary button-md"
           >
             <Plus size={16} />
-            Tambah pemilik
+            Undang pemilik
           </Link>
         }
       />

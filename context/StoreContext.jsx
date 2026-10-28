@@ -9,192 +9,286 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  DEMO_ACCOUNTS,
-  ORDER_TRANSITIONS,
-  SEED_CANTEENS,
-  SEED_ORDERS,
-  SEED_OWNERS,
-  SEED_PRODUCTS,
-} from "@/lib/data";
-import { nextOrderId, nextReservedId } from "@/lib/utils";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { ORDER_TRANSITIONS } from "@/lib/data";
 
 const StoreContext = createContext(null);
-const STORAGE_KEY = "kantin-raden-fatah-demo-v1";
-const DEMO_ACCOUNTS_WITH_PASSWORDS = [
-  { ...DEMO_ACCOUNTS.student, password: "demo123" },
-  { ...DEMO_ACCOUNTS.admin, password: "demo123" },
-  ...SEED_OWNERS.map((owner) => ({ ...owner, password: "demo123" })),
-];
-const isRemovedDemoOwner = (item) =>
-  item?.id === "owner-siti" ||
-  item?.username?.toLowerCase() === "sitikantin" ||
-  item?.name?.trim().toLowerCase() === "siti aminah";
-const activeDineInOrders = (orders, canteenId) =>
-  orders
-    .filter(
-      (order) =>
-        order.canteenId === canteenId &&
-        order.fulfillmentMethod === "dine-in" &&
-        !["Selesai", "Dibatalkan"].includes(order.status),
-    )
-    .reduce((total, order) => total + (Number(order.partySize) || 1), 0);
-const initial = () => ({
-  owners: SEED_OWNERS,
-  canteens: SEED_CANTEENS,
-  products: SEED_PRODUCTS,
-  orders: SEED_ORDERS,
-  cart: [],
-  currentUser: null,
-  accounts: DEMO_ACCOUNTS_WITH_PASSWORDS,
+const CART_STORAGE_KEY = "kantin-raden-fatah-cart-v1";
+const LEGACY_STORAGE_KEY = "kantin-raden-fatah-demo-v1";
+
+const mapCanteen = (row) => ({
+  id: row.id,
+  ownerId: row.owner_id,
+  name: row.name,
+  description: row.description,
+  location: row.location,
+  image: row.image,
+  status: row.status,
+  hours: row.hours,
 });
 
+const mapProduct = (row) => ({
+  id: row.id,
+  canteenId: row.canteen_id,
+  name: row.name,
+  description: row.description,
+  category: row.category,
+  price: row.price,
+  image: row.image,
+  available: row.available,
+});
+
+const mapOrder = (row) => ({
+  id: row.id,
+  userId: row.user_id,
+  customerName: row.customer_name,
+  phone: row.phone,
+  canteenId: row.canteen_id,
+  items: (row.order_items || []).map((item) => ({
+    productId: item.product_id,
+    productName: item.product_name,
+    price: item.unit_price,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+  })),
+  total: row.total,
+  note: row.note,
+  fulfillmentMethod: row.fulfillment_method,
+  pickupMethod: "Ambil di Kantin",
+  status: row.status,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+const mapProfile = (row, canteens, application) => {
+  const canteen = canteens.find((item) => item.ownerId === row.id);
+  return {
+    id: row.id,
+    name: row.name,
+    username: row.username,
+    phone: row.phone,
+    role: row.role,
+    status: row.status,
+    canteenId: canteen?.id || null,
+    applicationProducts: application?.products_list || "",
+  };
+};
+
+function throwOnError(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+
 export function StoreProvider({ children }) {
-  const [owners, setOwners] = useState(initial().owners);
-  const [canteens, setCanteens] = useState(initial().canteens);
-  const [products, setProducts] = useState(initial().products);
-  const [orders, setOrders] = useState(initial().orders);
+  const [owners, setOwners] = useState([]);
+  const [canteens, setCanteens] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [cart, setCart] = useState([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
-  const [accounts, setAccounts] = useState(initial().accounts);
   const [hydrated, setHydrated] = useState(false);
+  const [backendStatus, setBackendStatus] = useState(
+    isSupabaseConfigured() ? "loading" : "unconfigured",
+  );
+  const [backendError, setBackendError] = useState("");
   const [toasts, setToasts] = useState([]);
   const [confirmation, setConfirmation] = useState(null);
   const confirmResolver = useRef(null);
+  const currentUserId = useRef(null);
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const data = JSON.parse(saved);
-        if (data?.version === 1 || data?.version === 2) {
-          const savedOwners = Array.isArray(data.owners) ? data.owners : [];
-          const removedOwnerIds = new Set([
-            "owner-siti",
-            ...savedOwners
-              .filter(isRemovedDemoOwner)
-              .map((owner) => owner.id),
-          ]);
-          const savedCanteens = Array.isArray(data.canteens)
-            ? data.canteens
-            : [];
-          const removedCanteenIds = new Set([
-            "kantin-siti",
-            ...savedOwners
-              .filter((owner) => removedOwnerIds.has(owner.id))
-              .map((owner) => owner.canteenId),
-            ...savedCanteens
-              .filter((canteen) => removedOwnerIds.has(canteen.ownerId))
-              .map((canteen) => canteen.id),
-          ]);
-          const savedProducts = Array.isArray(data.products)
-            ? data.products
-            : [];
-          const removedProductIds = new Set(
-            savedProducts
-              .filter((product) => removedCanteenIds.has(product.canteenId))
-              .map((product) => product.id),
-          );
-          if (Array.isArray(data.owners))
-            setOwners(savedOwners.filter((owner) => !isRemovedDemoOwner(owner)));
-          if (Array.isArray(data.canteens))
-            setCanteens(
-              savedCanteens.filter(
-                (canteen) => !removedCanteenIds.has(canteen.id),
-              ),
-            );
-          if (Array.isArray(data.products))
-            setProducts(
-              savedProducts.filter(
-                (product) => !removedCanteenIds.has(product.canteenId),
-              ),
-            );
-          if (Array.isArray(data.orders))
-            setOrders(
-              data.orders.filter(
-                (order) =>
-                  !removedCanteenIds.has(order.canteenId) &&
-                  !order.items?.some((item) =>
-                    removedProductIds.has(item.productId),
-                  ),
-              ),
-            );
-          if (Array.isArray(data.cart))
-            setCart(
-              data.cart.filter(
-                (item) => !removedProductIds.has(item.productId),
-              ),
-            );
-          if (
-            data.version === 2 &&
-            data.currentUser &&
-            !isRemovedDemoOwner(data.currentUser)
-          )
-            setCurrentUser(data.currentUser);
-          if (Array.isArray(data.accounts))
-            setAccounts(data.accounts.filter((account) => !isRemovedDemoOwner(account)));
-          else if (Array.isArray(data.owners))
-            setAccounts([
-              ...DEMO_ACCOUNTS_WITH_PASSWORDS.filter(
-                (item) => item.role !== "owner",
-              ),
-              ...savedOwners
-                .filter((owner) => !isRemovedDemoOwner(owner))
-                .map((owner) => ({
-                ...owner,
-                password: "demo123",
-              })),
-            ]);
-        }
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+      const savedCart = JSON.parse(
+        window.localStorage.getItem(CART_STORAGE_KEY) || "[]",
+      );
+      if (Array.isArray(savedCart)) {
+        setCart(
+          savedCart
+            .filter(
+              (item) =>
+                item &&
+                typeof item.productId === "string" &&
+                Number.isFinite(Number(item.quantity)) &&
+                Number(item.quantity) > 0,
+            )
+            .map((item) => ({
+              productId: item.productId,
+              quantity: Math.max(1, Math.min(99, Math.trunc(item.quantity))),
+            })),
+        );
       }
     } catch (error) {
-      console.warn(
-        "Data demo lokal tidak dapat dibaca; memakai data awal.",
-        error,
-      );
+      console.warn("Data lokal lama tidak dapat dibersihkan.", error);
+    } finally {
+      setCartHydrated(true);
     }
-    setHydrated(true);
   }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    const state = {
-      version: 2,
-      owners,
-      canteens,
-      products,
-      orders,
-      cart,
-      currentUser,
-      accounts,
-    };
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (error) {
-      console.warn(
-        "Penyimpanan lokal penuh; perubahan hanya berlaku sampai halaman ditutup.",
-        error,
-      );
-    }
-  }, [
-    owners,
-    canteens,
-    products,
-    orders,
-    cart,
-    currentUser,
-    accounts,
-    hydrated,
-  ]);
 
   const notify = useCallback((message, tone = "success") => {
     const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     setToasts((items) => [...items, { id, message, tone }]);
     window.setTimeout(
       () => setToasts((items) => items.filter((item) => item.id !== id)),
-      3200,
+      4200,
     );
   }, []);
+
+  const refreshData = useCallback(async (userId) => {
+    const supabase = getSupabaseClient();
+    const requestedUserId =
+      userId === undefined ? currentUserId.current : userId;
+    const profileRequest = requestedUserId
+      ? supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", requestedUserId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null });
+    const [profileResult, canteenResult, productResult] = await Promise.all([
+      profileRequest,
+      supabase.from("canteens").select("*").order("name"),
+      supabase.from("products").select("*").order("name"),
+    ]);
+
+    const profile = throwOnError(profileResult);
+    const nextCanteens = throwOnError(canteenResult).map(mapCanteen);
+    const nextProducts = throwOnError(productResult).map(mapProduct);
+    currentUserId.current = profile?.id || null;
+
+    let ownerProfiles = [];
+    let applications = [];
+    let nextOrders = [];
+    if (profile?.role === "admin") {
+      const [ownerResult, applicationResult, orderResult] = await Promise.all([
+        supabase.from("profiles").select("*").eq("role", "owner").order("name"),
+        supabase.from("owner_applications").select("*"),
+        supabase
+          .from("orders")
+          .select("*, order_items(*)")
+          .order("created_at", { ascending: false }),
+      ]);
+      ownerProfiles = throwOnError(ownerResult);
+      applications = throwOnError(applicationResult);
+      nextOrders = throwOnError(orderResult).map(mapOrder);
+    } else if (profile?.role === "owner") {
+      ownerProfiles = [profile];
+      const [applicationResult, orderResult] = await Promise.all([
+        supabase
+          .from("owner_applications")
+          .select("*")
+          .eq("owner_id", profile.id),
+        supabase
+          .from("orders")
+          .select("*, order_items(*)")
+          .order("created_at", { ascending: false }),
+      ]);
+      applications = throwOnError(applicationResult);
+      nextOrders = throwOnError(orderResult).map(mapOrder);
+    } else if (profile?.role === "student") {
+      const orderResult = await supabase
+        .from("orders")
+        .select("*, order_items(*)")
+        .order("created_at", { ascending: false });
+      nextOrders = throwOnError(orderResult).map(mapOrder);
+    }
+
+    setCanteens(nextCanteens);
+    setProducts(nextProducts);
+    setOwners(
+      ownerProfiles.map((owner) =>
+        mapProfile(
+          owner,
+          nextCanteens,
+          applications.find((application) => application.owner_id === owner.id),
+        ),
+      ),
+    );
+    setOrders(nextOrders);
+    setCurrentUser(
+      profile
+        ? mapProfile(
+            profile,
+            nextCanteens,
+            applications.find(
+              (application) => application.owner_id === profile.id,
+            ),
+          )
+        : null,
+    );
+    setBackendStatus("ready");
+    setBackendError("");
+    setHydrated(true);
+  }, []);
+
+  const syncSession = useCallback(
+    async (session) => {
+      if (!session) {
+        currentUserId.current = null;
+        setCurrentUser(null);
+        setOrders([]);
+        setOwners([]);
+      }
+      try {
+        await refreshData(session?.user?.id || null);
+      } catch (error) {
+        setBackendStatus("error");
+        setBackendError(error.message || "Tidak dapat memuat data aplikasi.");
+        setHydrated(true);
+      }
+    },
+    [refreshData],
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!isSupabaseConfigured()) {
+      setBackendError(
+        "Aplikasi belum terhubung ke Supabase. Siapkan variabel environment sesuai README.",
+      );
+      setHydrated(true);
+      return () => {
+        active = false;
+      };
+    }
+
+    const supabase = getSupabaseClient();
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (active) void syncSession(data.session);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setBackendStatus("error");
+        setBackendError(error.message || "Tidak dapat memeriksa sesi.");
+        setHydrated(true);
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      window.setTimeout(() => {
+        if (active) void syncSession(session);
+      }, 0);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [syncSession]);
+
+  useEffect(() => {
+    if (!cartHydrated) return;
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch (error) {
+      console.warn("Keranjang tidak dapat disimpan di perangkat ini.", error);
+    }
+  }, [cart, cartHydrated]);
 
   const dismissToast = useCallback(
     (id) => setToasts((items) => items.filter((item) => item.id !== id)),
@@ -227,6 +321,14 @@ export function StoreProvider({ children }) {
         notify("Produk sedang tidak tersedia.", "error");
         return false;
       }
+      const canteen = canteens.find((item) => item.id === product.canteenId);
+      if (canteen?.status !== "Buka") {
+        notify(
+          "Kantin sedang tutup dan belum dapat menerima pesanan.",
+          "error",
+        );
+        return false;
+      }
       const currentCanteen = cart.length
         ? products.find((item) => item.id === cart[0].productId)?.canteenId
         : null;
@@ -237,20 +339,24 @@ export function StoreProvider({ children }) {
         );
         return false;
       }
+      const safeQuantity = Math.max(1, Math.min(99, Number(quantity) || 1));
       setCart((items) => {
         const existing = items.find((item) => item.productId === productId);
-        if (existing)
-          return items.map((item) =>
-            item.productId === productId
-              ? { ...item, quantity: item.quantity + quantity }
-              : item,
-          );
-        return [...items, { productId, quantity }];
+        return existing
+          ? items.map((item) =>
+              item.productId === productId
+                ? {
+                    ...item,
+                    quantity: Math.min(99, item.quantity + safeQuantity),
+                  }
+                : item,
+            )
+          : [...items, { productId, quantity: safeQuantity }];
       });
       notify(`${product.name} ditambahkan ke keranjang.`);
       return true;
     },
-    [cart, currentUser, notify, products],
+    [canteens, cart, currentUser, notify, products],
   );
 
   const setCartQuantity = useCallback((productId, quantity) => {
@@ -275,7 +381,7 @@ export function StoreProvider({ children }) {
   const clearCart = useCallback(() => setCart([]), []);
 
   const placeOrder = useCallback(
-    (form) => {
+    async (form) => {
       if (currentUser?.role !== "student") {
         notify(
           "Masuk sebagai mahasiswa atau staf untuk membuat pesanan.",
@@ -284,525 +390,397 @@ export function StoreProvider({ children }) {
         return null;
       }
       if (!cart.length) return null;
-      const cartProducts = cart
-        .map((line) => ({
-          line,
-          product: products.find((product) => product.id === line.productId),
-        }))
-        .filter((entry) => entry.product);
-      if (!cartProducts.length) return null;
-      const canteenId = cartProducts[0].product.canteenId;
-      const canteen = canteens.find((item) => item.id === canteenId);
-      if (!canteen || canteen.status !== "Buka") {
-        notify(
-          "Kantin sedang tutup dan belum dapat menerima pesanan.",
-          "error",
+      try {
+        const supabase = getSupabaseClient();
+        const orderId = throwOnError(
+          await supabase.rpc("place_order", {
+            p_items: cart.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+            })),
+            p_customer_name: form.name.trim(),
+            p_phone: form.phone.trim(),
+            p_note: form.note.trim(),
+          }),
         );
+        setCart([]);
+        await refreshData(currentUser.id);
+        notify("Pesanan berhasil dibuat.");
+        return { id: orderId };
+      } catch (error) {
+        notify(error.message || "Pesanan tidak dapat dibuat.", "error");
         return null;
       }
-      const fulfillmentMethod = ["pickup", "delivery", "dine-in"].includes(
-        form.fulfillmentMethod,
-      )
-        ? form.fulfillmentMethod
-        : "pickup";
-      const partySize = Math.max(1, Math.min(12, Number(form.partySize) || 1));
-      const availableSeats = Math.max(
-        0,
-        (Number(canteen.maxSeats) || 0) - activeDineInOrders(orders, canteenId),
-      );
-      if (
-        fulfillmentMethod === "dine-in" &&
-        (!canteen.dineInOpen || partySize > availableSeats)
-      ) {
-        notify(
-          canteen.dineInOpen
-            ? `Tempat tersisa ${availableSeats} kursi.`
-            : "Pesanan makan di tempat sedang ditutup kantin.",
-          "error",
-        );
-        return null;
-      }
-      if (fulfillmentMethod === "delivery" && !form.deliveryAddress?.trim()) {
-        notify("Alamat pengantaran wajib diisi.", "error");
-        return null;
-      }
-      const items = cartProducts.map(({ line, product }) => ({
-        productId: product.id,
-        productName: product.name,
-        price: Number(product.price),
-        quantity: line.quantity,
-        subtotal: Number(product.price) * line.quantity,
-      }));
-      const order = {
-        id: nextOrderId(orders),
-        userId: currentUser?.id || DEMO_ACCOUNTS.student.id,
-        customerName: form.name.trim(),
-        phone: form.phone.trim(),
-        canteenId,
-        fulfillmentMethod,
-        deliveryAddress:
-          fulfillmentMethod === "delivery" ? form.deliveryAddress.trim() : "",
-        partySize: fulfillmentMethod === "dine-in" ? partySize : 0,
-        items,
-        total: items.reduce((sum, item) => sum + item.subtotal, 0),
-        note: form.note.trim(),
-        pickupMethod:
-          fulfillmentMethod === "delivery"
-            ? "Diantar"
-            : fulfillmentMethod === "dine-in"
-              ? "Makan di tempat"
-              : "Ambil di kantin",
-        status: "Menunggu",
-        createdAt: new Date().toISOString(),
-      };
-      setOrders((list) => [order, ...list]);
-      setCart([]);
-      notify(`Pesanan ${order.id} berhasil dibuat.`);
-      return order;
     },
-    [canteens, cart, currentUser, notify, orders, products],
+    [cart, currentUser, notify, refreshData],
   );
 
   const updateOrderStatus = useCallback(
-    (orderId, status) => {
+    async (orderId, status) => {
       const order = orders.find((item) => item.id === orderId);
       if (!order || !ORDER_TRANSITIONS[order.status]?.includes(status)) {
         notify("Perubahan status tidak tersedia untuk pesanan ini.", "error");
         return false;
       }
-      setOrders((list) =>
-        list.map((item) =>
-          item.id === orderId
-            ? { ...item, status, updatedAt: new Date().toISOString() }
-            : item,
-        ),
-      );
-      notify(`Status ${orderId} diperbarui menjadi ${status}.`);
-      return true;
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase.rpc("transition_order", {
+            p_order_id: orderId,
+            p_status: status,
+          }),
+        );
+        await refreshData();
+        notify(`Status pesanan diperbarui menjadi ${status}.`);
+        return true;
+      } catch (error) {
+        notify(error.message || "Status pesanan gagal diperbarui.", "error");
+        return false;
+      }
     },
-    [notify, orders],
+    [notify, orders, refreshData],
   );
 
   const addProduct = useCallback(
-    (values) => {
-      const id = nextReservedId(
-        "demo-product",
-        products.map((item) => item.id),
-      );
-      const product = {
-        ...values,
-        id,
-        price: Number(values.price),
-        available: Boolean(values.available),
-        rating: 4.7,
-      };
-      setProducts((list) => [product, ...list]);
-      notify("Produk berhasil ditambahkan.");
-      return product;
+    async (values) => {
+      try {
+        const supabase = getSupabaseClient();
+        const result = throwOnError(
+          await supabase
+            .from("products")
+            .insert({
+              canteen_id: currentUser?.canteenId,
+              name: values.name.trim(),
+              description: values.description.trim(),
+              category: values.category,
+              price: Number(values.price),
+              image: values.image || "/menu/nasi-goreng.webp",
+              available: Boolean(values.available),
+            })
+            .select("*")
+            .single(),
+        );
+        await refreshData();
+        notify("Produk berhasil ditambahkan.");
+        return mapProduct(result);
+      } catch (error) {
+        notify(error.message || "Produk gagal ditambahkan.", "error");
+        return null;
+      }
     },
-    [notify, products],
+    [currentUser?.canteenId, notify, refreshData],
   );
 
   const updateProduct = useCallback(
-    (id, changes) => {
-      setProducts((list) =>
-        list.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                ...changes,
-                price: Number(changes.price),
-                available: Boolean(changes.available),
-              }
-            : item,
-        ),
-      );
-      notify("Perubahan produk berhasil disimpan.");
+    async (id, changes) => {
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase
+            .from("products")
+            .update({
+              name: changes.name.trim(),
+              description: changes.description.trim(),
+              category: changes.category,
+              price: Number(changes.price),
+              image: changes.image || "/menu/nasi-goreng.webp",
+              available: Boolean(changes.available),
+            })
+            .eq("id", id)
+            .select("id")
+            .single(),
+        );
+        await refreshData();
+        notify("Perubahan produk berhasil disimpan.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Perubahan produk gagal disimpan.", "error");
+        return false;
+      }
     },
-    [notify],
+    [notify, refreshData],
   );
 
   const deleteProduct = useCallback(
-    (id) => {
-      setProducts((list) => list.filter((item) => item.id !== id));
-      setCart((list) => list.filter((item) => item.productId !== id));
-      notify("Produk berhasil dihapus.");
+    async (id) => {
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase
+            .from("products")
+            .delete()
+            .eq("id", id)
+            .select("id")
+            .single(),
+        );
+        setCart((items) => items.filter((item) => item.productId !== id));
+        await refreshData();
+        notify("Produk berhasil dihapus.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Produk gagal dihapus.", "error");
+        return false;
+      }
     },
-    [notify],
+    [notify, refreshData],
   );
 
   const addOwner = useCallback(
-    (values) => {
-      const ownerId = nextReservedId(
-        "demo-owner",
-        owners.map((item) => item.id),
-        12,
-      );
-      const canteenId = nextReservedId(
-        "demo-canteen",
-        canteens.map((item) => item.id),
-        12,
-      );
-      const canteen = {
-        id: canteenId,
-        ownerId,
-        name: values.canteenName.trim(),
-        description:
-          values.description.trim() ||
-          "Usaha kuliner UMKM di lingkungan UIN Raden Fatah.",
-        location: values.location.trim(),
-        image:
-          "/manus-storage/async-images/eZ8KJnT4wLLdMmRbhyf0Mo/image-1.webp",
-        status: "Buka",
-        rating: 4.6,
-        hours: "08.00–16.00",
-      };
-      const owner = {
-        id: ownerId,
-        name: values.name.trim(),
-        username: values.username.trim(),
-        phone: values.phone.trim(),
-        role: "owner",
-        status: values.status || "Aktif",
-        canteenId,
-      };
-      setAccounts((list) => [
-        ...list,
-        {
-          id: ownerId,
-          name: owner.name,
-          username: owner.username,
-          password: "demo123",
-          phone: owner.phone,
-          role: "owner",
-          canteenId,
-        },
-      ]);
-      setOwners((list) => [...list, owner]);
-      setCanteens((list) => [...list, canteen]);
-      notify("Pemilik kantin berhasil ditambahkan.");
-      return owner;
-    },
-    [canteens, notify, owners],
-  );
+    async (values) => {
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!session)
+          throw new Error("Sesi admin berakhir. Silakan masuk lagi.");
 
-  const authenticate = useCallback(
-    (username, password) => {
-      const account = accounts.find(
-        (item) =>
-          item.username.toLowerCase() === username.trim().toLowerCase() &&
-          item.password === password,
-      );
-      if (!account) {
-        notify("Username atau kata sandi tidak cocok.", "error");
-        return false;
-      }
-      if (account.role === "owner") {
-        const owner = owners.find((item) => item.id === account.id);
-        if (!owner || owner.status !== "Aktif") {
-          notify(
-            owner?.status === "Menunggu Verifikasi"
-              ? "Pendaftaran kantin masih menunggu verifikasi admin."
-              : "Akun pemilik belum aktif.",
-            "error",
-          );
-          return false;
-        }
-      }
-      setCurrentUser({
-        id: account.id,
-        name: account.name,
-        username: account.username,
-        role: account.role,
-        phone: account.phone,
-        canteenId: account.canteenId,
-        studentNumber: account.studentNumber,
-      });
-      notify(
-        `Berhasil masuk sebagai ${account.role === "student" ? "mahasiswa/staf" : account.role === "owner" ? "pemilik kantin" : "admin"}.`,
-      );
-      return true;
-    },
-    [accounts, notify, owners],
-  );
-
-  const registerStudent = useCallback(
-    (values) => {
-      const username = values.username.trim().toLowerCase();
-      if (
-        accounts.some((account) => account.username.toLowerCase() === username)
-      ) {
-        notify("Username sudah digunakan.", "error");
-        return false;
-      }
-      const account = {
-        id: `student-${Date.now()}`,
-        name: values.name.trim(),
-        username,
-        password: values.password,
-        role: "student",
-        phone: values.phone.trim(),
-      };
-      setAccounts((list) => [...list, account]);
-      setCurrentUser(account);
-      notify("Akun mahasiswa/staf berhasil dibuat.");
-      return true;
-    },
-    [accounts, notify],
-  );
-
-  const registerOwner = useCallback(
-    (values) => {
-      const username = values.username.trim().toLowerCase();
-      if (
-        accounts.some((account) => account.username.toLowerCase() === username)
-      ) {
-        notify("Username sudah digunakan.", "error");
-        return false;
-      }
-      const ownerId = nextReservedId(
-        "demo-owner",
-        owners.map((item) => item.id),
-        12,
-      );
-      const canteenId = nextReservedId(
-        "demo-canteen",
-        canteens.map((item) => item.id),
-        12,
-      );
-      const owner = {
-        id: ownerId,
-        name: values.name.trim(),
-        username,
-        phone: values.phone.trim(),
-        role: "owner",
-        status: "Menunggu Verifikasi",
-        canteenId,
-        ktpNumber: values.ktpNumber.trim(),
-        applicationProducts: values.products.trim(),
-      };
-      const canteen = {
-        id: canteenId,
-        ownerId,
-        name: values.canteenName.trim(),
-        description: values.description.trim(),
-        location: values.location.trim(),
-        image:
-          "/manus-storage/async-images/eZ8KJnT4wLLdMmRbhyf0Mo/image-1.webp",
-        status: "Tutup",
-        rating: 0,
-        hours: "08.00–16.00",
-        maxSeats: Number(values.maxSeats) || 0,
-        dineInOpen: false,
-      };
-      const account = {
-        id: ownerId,
-        name: owner.name,
-        username,
-        password: values.password,
-        phone: owner.phone,
-        role: "owner",
-        canteenId,
-      };
-      setOwners((list) => [...list, owner]);
-      setCanteens((list) => [...list, canteen]);
-      setAccounts((list) => [...list, account]);
-      notify(
-        "Pendaftaran dikirim. Akun dapat digunakan setelah diverifikasi admin.",
-      );
-      return true;
-    },
-    [accounts, canteens, notify, owners],
-  );
-
-  const reviewOwner = useCallback(
-    (id, approved) => {
-      const status = approved ? "Aktif" : "Ditolak";
-      const owner = owners.find((item) => item.id === id);
-      setOwners((list) =>
-        list.map((item) => (item.id === id ? { ...item, status } : item)),
-      );
-      if (approved)
-        setCanteens((list) =>
-          list.map((item) =>
-            item.ownerId === id
-              ? { ...item, status: "Buka", dineInOpen: true }
-              : item,
-          ),
-        );
-      if (approved && owner?.applicationProducts) {
-        const submittedProducts = owner.applicationProducts
-          .split(/\r?\n/)
-          .map((line) => {
-            const [namePart, pricePart] = line.split(/[-–—]/);
-            const name = namePart?.trim();
-            const price = Number((pricePart || "").replace(/[^0-9]/g, ""));
-            return name && price > 0 ? { name, price } : null;
-          })
-          .filter(Boolean);
-        setProducts((list) => {
-          let availableIds = list.map((item) => item.id);
-          const additions = submittedProducts.map((item) => {
-            const product = {
-              id: nextReservedId("demo-product", availableIds),
-              canteenId: owner.canteenId,
-              name: item.name,
-              description: "Menu terdaftar pada pengajuan pemilik kantin.",
-              category: "makanan",
-              price: item.price,
-              image:
-                "/manus-storage/async-images/eZ8KJnT4wLLdMmRbhyf0Mo/image-1.webp",
-              available: true,
-              rating: 4.7,
-            };
-            availableIds = [...availableIds, product.id];
-            return product;
-          });
-          return [...additions, ...list];
+        const response = await fetch("/api/admin/invite-owner", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify(values),
         });
+        const result = await response.json();
+        if (!response.ok)
+          throw new Error(result.error || "Undangan gagal dikirim.");
+        await refreshData();
+        notify("Undangan pemilik berhasil dikirim melalui email.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Undangan pemilik gagal dikirim.", "error");
+        return false;
       }
-      notify(
-        approved
-          ? "Pemilik berhasil diverifikasi."
-          : "Pendaftaran pemilik ditolak.",
-      );
     },
-    [notify, owners],
+    [notify, refreshData],
   );
 
   const updateOwner = useCallback(
-    (id, changes) => {
-      const owner = owners.find((item) => item.id === id);
-      setOwners((list) =>
-        list.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                ...changes,
-                name: changes.name.trim(),
-                username: changes.username.trim(),
-                phone: changes.phone.trim(),
-              }
-            : item,
-        ),
-      );
-      if (owner) {
-        setCanteens((list) =>
-          list.map((item) =>
-            item.ownerId === id
-              ? {
-                  ...item,
-                  name: changes.canteenName?.trim() || item.name,
-                  location: changes.location?.trim() || item.location,
-                  description: changes.description?.trim() || item.description,
-                }
-              : item,
-          ),
+    async (id, changes) => {
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase.rpc("update_owner_details", {
+            p_owner_id: id,
+            p_name: changes.name,
+            p_username: changes.username,
+            p_phone: changes.phone,
+            p_canteen_name: changes.canteenName,
+            p_location: changes.location,
+            p_description: changes.description,
+          }),
         );
+        await refreshData();
+        notify("Data pemilik kantin berhasil diperbarui.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Data pemilik gagal diperbarui.", "error");
+        return false;
       }
-      notify("Data pemilik kantin berhasil diperbarui.");
     },
-    [notify, owners],
+    [notify, refreshData],
   );
 
   const toggleOwner = useCallback(
-    (id) => {
-      const target = owners.find((item) => item.id === id);
-      if (!target || !["Aktif", "Nonaktif"].includes(target.status)) {
+    async (id) => {
+      const owner = owners.find((item) => item.id === id);
+      if (!owner || !["Aktif", "Nonaktif"].includes(owner.status)) {
         notify(
           "Pengajuan baru harus diputuskan melalui halaman verifikasi.",
           "error",
         );
-        return;
+        return false;
       }
-      setOwners((list) =>
-        list.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                status: item.status === "Aktif" ? "Nonaktif" : "Aktif",
-              }
-            : item,
-        ),
-      );
-      notify("Status akun pemilik diperbarui.");
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase
+            .from("profiles")
+            .update({ status: owner.status === "Aktif" ? "Nonaktif" : "Aktif" })
+            .eq("id", id)
+            .select("id")
+            .single(),
+        );
+        await refreshData();
+        notify("Status akun pemilik diperbarui.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Status akun gagal diperbarui.", "error");
+        return false;
+      }
     },
-    [notify, owners],
+    [notify, owners, refreshData],
   );
 
-  const deleteOwner = useCallback(
-    (id) => {
-      const owner = owners.find((item) => item.id === id);
-      setOwners((list) => list.filter((item) => item.id !== id));
-      setAccounts((list) => list.filter((item) => item.id !== id));
-      if (owner) {
-        setCanteens((list) => list.filter((item) => item.ownerId !== id));
-        setProducts((list) =>
-          list.filter((item) => item.canteenId !== owner.canteenId),
+  const reviewOwner = useCallback(
+    async (id, approved) => {
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase.rpc("review_owner", {
+            p_owner_id: id,
+            p_approved: approved,
+          }),
         );
+        await refreshData();
+        notify(
+          approved
+            ? "Pemilik berhasil diverifikasi."
+            : "Pendaftaran pemilik ditolak.",
+        );
+        return true;
+      } catch (error) {
+        notify(
+          error.message || "Keputusan verifikasi gagal disimpan.",
+          "error",
+        );
+        return false;
       }
-      notify("Data pemilik kantin dihapus.");
     },
-    [notify, owners],
+    [notify, refreshData],
   );
 
   const updateCanteen = useCallback(
-    (id, changes) => {
-      setCanteens((list) =>
-        list.map((item) => (item.id === id ? { ...item, ...changes } : item)),
-      );
-      notify("Profil kantin berhasil diperbarui.");
-    },
-    [notify],
-  );
-
-  const chooseDemoUser = useCallback(
-    (role, ownerId) => {
-      if (role === "student") setCurrentUser(DEMO_ACCOUNTS.student);
-      else if (role === "admin") setCurrentUser(DEMO_ACCOUNTS.admin);
-      if (role === "owner") {
-        const owner = owners.find((item) => item.id === ownerId);
-        if (!owner || owner.status !== "Aktif") {
-          notify(
-            "Akun pemilik ini tidak aktif atau sudah tidak tersedia.",
-            "error",
-          );
-          return false;
-        }
-        setCurrentUser({
-          id: owner.id,
-          name: owner.name,
-          username: owner.username,
-          role: "owner",
-          phone: owner.phone,
-          canteenId: owner.canteenId,
-        });
-      } else if (role !== "student" && role !== "admin") {
+    async (id, changes) => {
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase
+            .from("canteens")
+            .update({
+              name: changes.name.trim(),
+              location: changes.location.trim(),
+              description: changes.description.trim(),
+              status: changes.status,
+              hours: changes.hours.trim(),
+            })
+            .eq("id", id)
+            .select("id")
+            .single(),
+        );
+        await refreshData();
+        notify("Profil kantin berhasil diperbarui.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Profil kantin gagal diperbarui.", "error");
         return false;
       }
-      notify(
-        `Mode demo ${role === "owner" ? "pemilik kantin" : role === "admin" ? "admin" : "mahasiswa/staf"} aktif.`,
-      );
-      return true;
     },
-    [notify, owners],
+    [notify, refreshData],
   );
 
-  const signOut = useCallback(() => {
-    setCurrentUser(null);
-    notify("Anda keluar dari mode demo.");
-  }, [notify]);
+  const authenticate = useCallback(
+    async (email, password) => {
+      try {
+        const supabase = getSupabaseClient();
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (error) throw error;
+        await refreshData(data.user.id);
+        notify("Berhasil masuk.");
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", data.user.id)
+          .single();
+        if (profileError) throw profileError;
+        return profile;
+      } catch (error) {
+        notify(error.message || "Tidak dapat masuk.", "error");
+        return null;
+      }
+    },
+    [notify, refreshData],
+  );
 
-  const resetDemo = useCallback(() => {
-    setOwners(SEED_OWNERS);
-    setCanteens(SEED_CANTEENS);
-    setProducts(SEED_PRODUCTS);
-    setOrders(SEED_ORDERS);
-    setCart([]);
-    setCurrentUser(null);
-    setAccounts(DEMO_ACCOUNTS_WITH_PASSWORDS);
-    notify("Data demo dikembalikan ke kondisi awal.");
-  }, [notify]);
+  const registerStudent = useCallback(
+    async (values) => {
+      try {
+        const supabase = getSupabaseClient();
+        const { data, error } = await supabase.auth.signUp({
+          email: values.email.trim(),
+          password: values.password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/login`,
+            data: {
+              name: values.name.trim(),
+              username: values.username.trim().toLowerCase(),
+              phone: values.phone.trim(),
+              role: "student",
+            },
+          },
+        });
+        if (error) throw error;
+        if (data.session) await refreshData(data.user.id);
+        notify(
+          data.session
+            ? "Akun berhasil dibuat."
+            : "Akun dibuat. Periksa email untuk mengonfirmasi pendaftaran.",
+        );
+        return data.session ? "signed-in" : "confirmation-required";
+      } catch (error) {
+        notify(error.message || "Pendaftaran gagal.", "error");
+        return false;
+      }
+    },
+    [notify, refreshData],
+  );
+
+  const registerOwner = useCallback(
+    async (values) => {
+      try {
+        const supabase = getSupabaseClient();
+        const { data, error } = await supabase.auth.signUp({
+          email: values.email.trim(),
+          password: values.password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/login`,
+            data: {
+              name: values.name.trim(),
+              username: values.username.trim().toLowerCase(),
+              phone: values.phone.trim(),
+              role: "owner",
+              canteen_name: values.canteenName.trim(),
+              location: values.location.trim(),
+              description: values.description.trim(),
+              products_list: values.products.trim(),
+            },
+          },
+        });
+        if (error) throw error;
+        if (data.session) await refreshData(data.user.id);
+        notify(
+          data.session
+            ? "Pendaftaran terkirim dan menunggu verifikasi admin."
+            : "Pendaftaran terkirim. Periksa email untuk mengonfirmasi akun sebelum verifikasi admin.",
+        );
+        return data.session ? "signed-in" : "confirmation-required";
+      } catch (error) {
+        notify(error.message || "Pendaftaran pemilik gagal.", "error");
+        return false;
+      }
+    },
+    [notify, refreshData],
+  );
+
+  const signOut = useCallback(async () => {
+    try {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      setCart([]);
+      await syncSession(null);
+      notify("Anda berhasil keluar.");
+    } catch (error) {
+      notify(error.message || "Tidak dapat keluar.", "error");
+    }
+  }, [notify, syncSession]);
 
   const value = useMemo(
     () => ({
@@ -812,8 +790,9 @@ export function StoreProvider({ children }) {
       orders,
       cart,
       currentUser,
-      accounts,
       hydrated,
+      backendStatus,
+      backendError,
       toasts,
       confirmation,
       addToCart,
@@ -828,15 +807,13 @@ export function StoreProvider({ children }) {
       addOwner,
       updateOwner,
       toggleOwner,
-      deleteOwner,
       updateCanteen,
-      chooseDemoUser,
       authenticate,
       registerStudent,
       registerOwner,
       reviewOwner,
       signOut,
-      resetDemo,
+      refreshData,
       notify,
       dismissToast,
       requestConfirmation,
@@ -849,8 +826,9 @@ export function StoreProvider({ children }) {
       orders,
       cart,
       currentUser,
-      accounts,
       hydrated,
+      backendStatus,
+      backendError,
       toasts,
       confirmation,
       addToCart,
@@ -865,15 +843,13 @@ export function StoreProvider({ children }) {
       addOwner,
       updateOwner,
       toggleOwner,
-      deleteOwner,
       updateCanteen,
-      chooseDemoUser,
       authenticate,
       registerStudent,
       registerOwner,
       reviewOwner,
       signOut,
-      resetDemo,
+      refreshData,
       notify,
       dismissToast,
       requestConfirmation,

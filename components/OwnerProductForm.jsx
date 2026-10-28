@@ -10,32 +10,7 @@ import { useStore } from "@/context/StoreContext";
 import { CATEGORIES, normalizeCategory } from "@/lib/data";
 
 const menuImages = [
-  [
-    "Pempek Palembang",
-    "/manus-storage/async-images/eZ8KJnT4wLLdMmRbhyf0Mo/image-3.webp",
-  ],
-  [
-    "Nasi Goreng",
-    "/manus-storage/async-images/eZ8KJnT4wLLdMmRbhyf0Mo/image-4.webp",
-  ],
-  [
-    "Ayam Geprek",
-    "/manus-storage/async-images/petRyJmbOytV1UZDVF4HRc/image-1.webp",
-  ],
-  [
-    "Mie Goreng",
-    "/manus-storage/async-images/petRyJmbOytV1UZDVF4HRc/image-2.webp",
-  ],
-  ["Tekwan", "/manus-storage/async-images/petRyJmbOytV1UZDVF4HRc/image-3.webp"],
-  ["Es Teh", "/manus-storage/async-images/eZ8KJnT4wLLdMmRbhyf0Mo/image-5.webp"],
-  [
-    "Es Jeruk",
-    "/manus-storage/async-images/petRyJmbOytV1UZDVF4HRc/image-4.webp",
-  ],
-  [
-    "Kopi Susu",
-    "/manus-storage/async-images/petRyJmbOytV1UZDVF4HRc/image-5.webp",
-  ],
+  ["Foto menu lokal", "/menu/nasi-goreng.webp"],
 ];
 
 export default function OwnerProductForm({ productId }) {
@@ -87,17 +62,18 @@ export default function OwnerProductForm({ productId }) {
   function change(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const payload = {
       ...values,
       price: Number(values.price),
       canteenId: product?.canteenId || canteen?.id,
-      rating: product?.rating || 4.7,
     };
-    if (editing && product) updateProduct(product.id, payload);
-    else if (!editing) addProduct(payload);
-    router.push("/owner/products");
+    const saved =
+      editing && product
+        ? await updateProduct(product.id, payload)
+        : await addProduct(payload);
+    if (saved) router.push("/owner/products");
   }
   return (
     <ConsoleShell
@@ -117,7 +93,7 @@ export default function OwnerProductForm({ productId }) {
         {missing ? (
           <div className="empty-state">
             <h3>Produk tidak ditemukan</h3>
-            <p>Produk ini mungkin sudah dihapus dari data demo.</p>
+            <p>Produk ini tidak tersedia pada kantin yang sedang dikelola.</p>
             <Link
               href="/owner/products"
               className="button button-secondary button-md"
@@ -196,7 +172,7 @@ export default function OwnerProductForm({ productId }) {
               <FormField
                 id="product-image"
                 label="Foto produk"
-                hint="Pilih foto demo yang paling sesuai atau masukkan alamat gambar langsung."
+                hint="Pilih foto yang tersedia. Foto produk dapat diganti melalui URL publik."
               >
                 <select
                   className="field-select"

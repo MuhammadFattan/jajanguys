@@ -10,12 +10,13 @@ import { useStore } from "@/context/StoreContext";
 
 const blank = {
   name: "",
+  email: "",
   username: "",
   phone: "",
   canteenName: "",
   location: "",
   description: "",
-  status: "Aktif",
+  products: "",
 };
 
 export default function OwnerForm({ ownerId }) {
@@ -42,7 +43,8 @@ export default function OwnerForm({ ownerId }) {
         canteenName: canteen?.name || "",
         location: canteen?.location || "",
         description: canteen?.description || "",
-        status: existing.status || "Aktif",
+        email: "",
+        products: existing.applicationProducts || "",
       });
       setMissing(false);
     } else if (hydrated) setMissing(true);
@@ -50,16 +52,18 @@ export default function OwnerForm({ ownerId }) {
   function change(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (editing && owner) updateOwner(owner.id, values);
-    else if (!editing) addOwner(values);
-    router.push("/admin/owners");
+    const saved =
+      editing && owner
+        ? await updateOwner(owner.id, values)
+        : await addOwner(values);
+    if (saved) router.push("/admin/owners");
   }
   return (
     <ConsoleShell
       type="admin"
-      title={editing ? "Edit Pemilik" : "Tambah Pemilik"}
+      title={editing ? "Edit Pemilik" : "Undang Pemilik"}
     >
       <Link href="/admin/owners" className="back-link">
         <ArrowLeft size={15} />
@@ -67,14 +71,18 @@ export default function OwnerForm({ ownerId }) {
       </Link>
       <PageHeading
         eyebrow="Data usaha"
-        title={editing ? "Edit pemilik kantin" : "Tambah pemilik kantin"}
-        description="Informasi ini dipakai untuk menghubungkan akun pemilik dengan usaha kantinnya."
+        title={editing ? "Edit pemilik kantin" : "Undang pemilik kantin"}
+        description={
+          editing
+            ? "Perbarui informasi kontak dan usaha pemilik."
+            : "Undangan akun akan dikirim ke alamat email pemilik untuk membuat kata sandi."
+        }
       />
       <section className="form-card">
         {missing ? (
           <div className="empty-state">
             <h3>Data pemilik tidak ditemukan</h3>
-            <p>Pemilik ini mungkin sudah dihapus dari data demo.</p>
+            <p>Pemilik ini tidak tersedia pada akun yang terhubung.</p>
             <Link
               href="/admin/owners"
               className="button button-secondary button-md"
@@ -103,6 +111,20 @@ export default function OwnerForm({ ownerId }) {
                   placeholder="Contoh: Budi Santoso"
                 />
               </FormField>
+              {!editing && (
+                <FormField id="owner-email" label="Email pemilik" required>
+                  <input
+                    className="field-input"
+                    id="owner-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={values.email}
+                    onChange={(event) => change("email", event.target.value)}
+                    placeholder="pemilik@example.com"
+                  />
+                </FormField>
+              )}
               <FormField id="owner-username" label="Username" required>
                 <input
                   className="field-input"
@@ -130,17 +152,6 @@ export default function OwnerForm({ ownerId }) {
                   onChange={(event) => change("phone", event.target.value)}
                   placeholder="08xx-xxxx-xxxx"
                 />
-              </FormField>
-              <FormField id="owner-status" label="Status akun">
-                <select
-                  className="field-select"
-                  id="owner-status"
-                  value={values.status}
-                  onChange={(event) => change("status", event.target.value)}
-                >
-                  <option>Aktif</option>
-                  <option>Nonaktif</option>
-                </select>
               </FormField>
               <div className="span-two">
                 <hr className="form-divider" />
@@ -186,6 +197,27 @@ export default function OwnerForm({ ownerId }) {
                   />
                 </FormField>
               </div>
+              {!editing && (
+                <div className="span-two">
+                  <FormField
+                    id="owner-products"
+                    label="Daftar produk"
+                    required
+                    hint="Cantumkan nama produk dan harga, satu produk per baris."
+                  >
+                    <textarea
+                      className="field-textarea"
+                      id="owner-products"
+                      required
+                      minLength={5}
+                      value={values.products}
+                      onChange={(event) =>
+                        change("products", event.target.value)
+                      }
+                    />
+                  </FormField>
+                </div>
+              )}
             </div>
             <div className="form-footer">
               <Link
@@ -196,7 +228,7 @@ export default function OwnerForm({ ownerId }) {
               </Link>
               <Button type="submit" variant="primary">
                 <Save size={15} />
-                {editing ? "Simpan perubahan" : "Tambah pemilik"}
+                {editing ? "Simpan perubahan" : "Kirim undangan"}
               </Button>
             </div>
           </form>

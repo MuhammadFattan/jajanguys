@@ -9,7 +9,7 @@
     { "path": "/checkout", "title": "Checkout" },
     { "path": "/orders", "title": "Riwayat Pesanan" },
     { "path": "/orders/:id", "title": "Status Pesanan" },
-    { "path": "/login", "title": "Masuk Demo" },
+    { "path": "/login", "title": "Masuk" },
     { "path": "/admin", "title": "Dashboard Admin" },
     { "path": "/admin/owners", "title": "Pemilik Kantin" },
     { "path": "/admin/owners/create", "title": "Tambah Pemilik" },

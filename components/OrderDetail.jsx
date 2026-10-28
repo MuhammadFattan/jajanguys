@@ -13,8 +13,6 @@ import {
   PackageCheck,
   ShoppingBag,
   Store,
-  Truck,
-  Users,
 } from "lucide-react";
 import {
   EmptyState,
@@ -52,7 +50,7 @@ export default function OrderDetail({ orderId }) {
         <EmptyState
           icon={ShoppingBag}
           title="Pesanan tidak ditemukan"
-          description="Nomor ini belum ada di data browser ini."
+          description="Pesanan tidak ditemukan atau akun ini tidak memiliki akses."
           action={
             <Link href="/canteens" className="button button-primary button-md">
               Jelajahi kantin
@@ -78,17 +76,10 @@ export default function OrderDetail({ orderId }) {
     );
 
   const canteen = canteens.find((item) => item.id === order.canteenId);
-  const delivery = order.fulfillmentMethod === "delivery";
-  const steps = delivery
-    ? ["Menunggu", "Diproses", "Siap Diantar", "Dalam Pengantaran", "Selesai"]
-    : ["Menunggu", "Diproses", "Siap Diambil", "Selesai"];
+  const steps = ["Menunggu", "Diproses", "Siap Diambil", "Selesai"];
   const cancelled = order.status === "Dibatalkan";
   const activeIndex = steps.indexOf(order.status);
-  const serviceLabel = delivery
-    ? "Diantar"
-    : order.fulfillmentMethod === "dine-in"
-      ? "Makan di tempat"
-      : "Ambil di kantin";
+  const serviceLabel = "Ambil di kantin";
   if (success)
     return (
       <div className="page-container">
@@ -194,20 +185,10 @@ export default function OrderDetail({ orderId }) {
             </div>
           )}
           <div className="pickup-note">
-            {delivery ? (
-              <Truck size={15} />
-            ) : order.fulfillmentMethod === "dine-in" ? (
-              <Users size={15} />
-            ) : (
-              <MapPin size={15} />
-            )}
+            <MapPin size={15} />
             <span>
-              Metode: <b>{serviceLabel}</b>.{" "}
-              {delivery
-                ? `Alamat pengantaran: ${order.deliveryAddress}`
-                : order.fulfillmentMethod === "dine-in"
-                  ? `${order.partySize} kursi dipesan di ${canteen?.name || "kantin"}.`
-                  : `Ambil di ${canteen?.name || "kantin"} setelah pesanan siap.`}
+              Metode: <b>{serviceLabel}</b>. Ambil di{" "}
+              {canteen?.name || "kantin"} setelah pesanan siap.
             </span>
           </div>
         </section>

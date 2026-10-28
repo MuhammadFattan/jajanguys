@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -8,7 +9,6 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
-  Star,
   Store,
   UtensilsCrossed,
 } from "lucide-react";
@@ -16,7 +16,7 @@ import CategoryStrip from "@/components/CategoryStrip";
 import CanteenCard from "@/components/CanteenCard";
 import ProductCard from "@/components/ProductCard";
 import FoodImage from "@/components/FoodImage";
-import { SectionHeading } from "@/components/ui";
+import { EmptyState, SectionHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import { normalizeCategory } from "@/lib/data";
 
@@ -68,7 +68,7 @@ export default function HomePage() {
             </form>
             <div className="hero-proof">
               <span>
-                <Star size={14} fill="currentColor" /> Favorit warga kampus
+                <Store size={14} /> Menu dari kantin terdaftar
               </span>
               <span>
                 <Clock3 size={14} /> Ambil langsung di kantin
@@ -77,7 +77,7 @@ export default function HomePage() {
           </div>
           <div className="hero-visual">
             <FoodImage
-              src="/manus-storage/async-images/eZ8KJnT4wLLdMmRbhyf0Mo/image-1.webp"
+              src="/menu/nasi-goreng.webp"
               alt="Hidangan khas UMKM kampus"
             />
             <div className="hero-image-label">
@@ -106,18 +106,34 @@ export default function HomePage() {
             description="Temukan usaha kuliner di sekitar fakultas."
             href="/canteens"
           />
-          <div className="canteen-grid">
-            {canteens.slice(0, 3).map((canteen) => (
-              <CanteenCard
-                key={canteen.id}
-                canteen={canteen}
-                productCount={
-                  products.filter((item) => item.canteenId === canteen.id)
-                    .length
-                }
-              />
-            ))}
-          </div>
+          {canteens.length ? (
+            <div className="canteen-grid">
+              {canteens.slice(0, 3).map((canteen) => (
+                <CanteenCard
+                  key={canteen.id}
+                  canteen={canteen}
+                  productCount={
+                    products.filter((item) => item.canteenId === canteen.id)
+                      .length
+                  }
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={Store}
+              title="Kantin sedang menyiapkan etalase"
+              description="Daftarkan usaha kantin atau kembali lagi setelah kantin pertama bergabung."
+              action={
+                <Link
+                  href="/signup"
+                  className="button button-primary button-md"
+                >
+                  Daftarkan kantin
+                </Link>
+              }
+            />
+          )}
         </section>
         <section className="home-section">
           <SectionHeading
@@ -127,15 +143,33 @@ export default function HomePage() {
             description="Pilihan enak dari UMKM kantin kampus."
             href="/search"
           />
-          <div className="product-grid">
-            {visibleProducts.slice(0, 8).map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                canteen={canteens.find((item) => item.id === product.canteenId)}
-              />
-            ))}
-          </div>
+          {visibleProducts.length ? (
+            <div className="product-grid">
+              {visibleProducts.slice(0, 8).map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  canteen={canteens.find(
+                    (item) => item.id === product.canteenId,
+                  )}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={Store}
+              title="Belum ada menu tersedia"
+              description="Menu akan ditampilkan setelah kantin terdaftar menambahkan produknya."
+              action={
+                <Link
+                  href="/canteens"
+                  className="button button-secondary button-md"
+                >
+                  Jelajahi kantin
+                </Link>
+              }
+            />
+          )}
         </section>
         <section className="trust-strip" aria-label="Informasi layanan">
           <div className="trust-item">
