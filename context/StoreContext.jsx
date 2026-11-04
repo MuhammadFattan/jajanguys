@@ -454,7 +454,7 @@ export function StoreProvider({ children }) {
               description: values.description.trim(),
               category: values.category,
               price: Number(values.price),
-              image: values.image || "/menu/nasi-goreng.webp",
+              image: values.image || "/menu/Nasi_goreng.webp",
               available: Boolean(values.available),
             })
             .select("*")
@@ -483,7 +483,7 @@ export function StoreProvider({ children }) {
               description: changes.description.trim(),
               category: changes.category,
               price: Number(changes.price),
-              image: changes.image || "/menu/nasi-goreng.webp",
+              image: changes.image || "/menu/Nasi_goreng.webp",
               available: Boolean(changes.available),
             })
             .eq("id", id)

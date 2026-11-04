@@ -77,7 +77,7 @@ export default function HomePage() {
           </div>
           <div className="hero-visual">
             <FoodImage
-              src="/menu/nasi-goreng.webp"
+              src="/menu/Nasi_goreng.webp"
               alt="Hidangan khas UMKM kampus"
             />
             <div className="hero-image-label">

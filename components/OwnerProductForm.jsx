@@ -10,7 +10,7 @@ import { useStore } from "@/context/StoreContext";
 import { CATEGORIES, normalizeCategory } from "@/lib/data";
 
 const menuImages = [
-  ["Foto menu lokal", "/menu/nasi-goreng.webp"],
+  ["Foto menu lokal", "/menu/Nasi_goreng.webp"],
 ];
 
 export default function OwnerProductForm({ productId }) {
