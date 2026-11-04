@@ -30,14 +30,15 @@ Marketplace kantin kampus berbasis Next.js. Katalog, akun, pemilik, dan pesanan 
 
 ## Environment
 
-Salin `.env.example` menjadi `.env.local`, lalu isi URL dan anon key dari **Project Settings → API**. `SUPABASE_SERVICE_ROLE_KEY` hanya digunakan server untuk mengirim undangan pemilik. Jangan pernah memberi awalan `NEXT_PUBLIC_` pada service-role key atau memasukkannya ke browser/repository.
+Isi `.env.local` dengan URL dan publishable key dari **Project Settings → API Keys**. Untuk undangan pemilik, set `SUPABASE_SECRET_KEY` dari halaman yang sama; key ini hanya digunakan server. `SUPABASE_SERVICE_ROLE_KEY` lama juga masih didukung. Jangan pernah memberi awalan `NEXT_PUBLIC_` pada secret/service-role key atau memasukkannya ke browser/repository.
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+SUPABASE_SECRET_KEY=your-supabase-secret-key
 ```
 
-`.env.local` tidak boleh di-commit.
+Di Vercel, tambahkan variabel yang sama pada **Project → Settings → Environment Variables**. Pastikan dua variabel `NEXT_PUBLIC_*` diaktifkan untuk environment yang digunakan (Production dan/atau Preview); aktifkan `SUPABASE_SECRET_KEY` hanya untuk environment server yang memerlukan undangan pemilik. Setelah mengubah variabel, lakukan redeploy agar build Next.js memakai nilai terbaru. `.env.local` tidak boleh di-commit.
 
 ## Menjalankan
 
