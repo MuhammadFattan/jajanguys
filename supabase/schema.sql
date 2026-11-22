@@ -1,3 +1,4 @@
+-- Baseline schema only. Apply migrations in timestamp order; see README.md.
 create extension if not exists pgcrypto;
 
 create table public.profiles (

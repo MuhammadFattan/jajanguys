@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -10,7 +9,6 @@ import {
   Circle,
   Clock3,
   MapPin,
-  PackageCheck,
   ShoppingBag,
   Store,
 } from "lucide-react";
@@ -22,11 +20,14 @@ import {
 } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, formatRupiah } from "@/lib/utils";
+import QrisDownload from "@/components/QrisDownload";
 
 export default function OrderDetail({ orderId }) {
-  const router = useRouter();
-  const { orders, canteens, currentUser, hydrated } = useStore();
+  const { orders, canteens, currentUser, hydrated, submitPaymentProof } =
+    useStore();
   const [success, setSuccess] = useState(false);
+  const [paymentFile, setPaymentFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
   useEffect(() => {
     setSuccess(
       new URLSearchParams(window.location.search).get("success") === "1",
@@ -80,39 +81,17 @@ export default function OrderDetail({ orderId }) {
   const cancelled = order.status === "Dibatalkan";
   const activeIndex = steps.indexOf(order.status);
   const serviceLabel = "Ambil di kantin";
-  if (success)
-    return (
-      <div className="page-container">
-        <div className="order-success">
-          <div className="success-icon">
-            <CheckCircle2 size={34} />
-          </div>
-          <span className="eyebrow">Berhasil dibuat</span>
-          <h1>Pesanan berhasil dibuat</h1>
-          <p>
-            Pesananmu sudah tercatat. Tunggu konfirmasi dari pemilik kantin.
-          </p>
-          <div className="order-number-box">
-            <PackageCheck size={17} />#{order.id}
-          </div>
-          <div>
-            <StatusBadge status="Menunggu Konfirmasi" />
-          </div>
-          <div className="order-success-actions">
-            <button
-              type="button"
-              className="button button-primary button-md"
-              onClick={() => router.replace(`/orders/${order.id}`)}
-            >
-              Lihat status pesanan
-            </button>
-            <Link href="/" className="button button-secondary button-md">
-              Kembali ke beranda
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  async function uploadProof(event) {
+    event.preventDefault();
+    if (!paymentFile) return;
+    setUploading(true);
+    try {
+      const saved = await submitPaymentProof(order.id, paymentFile);
+      if (saved) setPaymentFile(null);
+    } finally {
+      setUploading(false);
+    }
+  }
 
   return (
     <div className="page-container">
@@ -132,6 +111,17 @@ export default function OrderDetail({ orderId }) {
           />
         }
       />
+      {success && (
+        <div className="pickup-note order-created-note">
+          <CheckCircle2 size={17} />
+          <span>
+            Pesanan berhasil dibuat.{" "}
+            {order.paymentMethod === "qris"
+              ? "Selesaikan pembayaran dan unggah screenshot bukti di bawah."
+              : "Bayar di kantin saat mengambil pesanan."}
+          </span>
+        </div>
+      )}
       <div className="order-detail-grid">
         <section className="checkout-card">
           <h2>Status pesanan</h2>
@@ -191,6 +181,52 @@ export default function OrderDetail({ orderId }) {
               {canteen?.name || "kantin"} setelah pesanan siap.
             </span>
           </div>
+          {order.paymentMethod === "qris" && (
+            <section className="order-payment-section">
+              <h2>Pembayaran QRIS</h2>
+              <p>
+                Status: <b>{order.paymentStatus}</b>. Pemilik kantin akan
+                memeriksa bukti pembayaran sebesar{" "}
+                <b>{formatRupiah(order.total)}</b> sebelum memproses pesanan.
+              </p>
+              {canteen?.qrisImage && (
+                <div className="qris-preview">
+                  <img src={canteen.qrisImage} alt={`QRIS ${canteen.name}`} />
+                  <QrisDownload src={canteen.qrisImage} name={canteen.name} />
+                </div>
+              )}
+              {order.paymentProofPath ? (
+                <p className="payment-proof-status">
+                  <CheckCircle2 size={15} />
+                  Screenshot pembayaran sudah dikirim untuk diperiksa.
+                </p>
+              ) : order.status === "Menunggu" ? (
+                <form className="payment-proof-form" onSubmit={uploadProof}>
+                  <label className="field-label" htmlFor="payment-proof">
+                    Screenshot bukti pembayaran
+                  </label>
+                  <input
+                    id="payment-proof"
+                    className="field-input"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    required
+                    onChange={(event) =>
+                      setPaymentFile(event.target.files?.[0] || null)
+                    }
+                  />
+                  <small>JPG, PNG, atau WebP. Maksimal 5 MB.</small>
+                  <button
+                    type="submit"
+                    className="button button-primary button-md"
+                    disabled={uploading || !paymentFile}
+                  >
+                    {uploading ? "Mengunggah..." : "Kirim bukti pembayaran"}
+                  </button>
+                </form>
+              ) : null}
+            </section>
+          )}
         </section>
         <aside className="summary-card">
           <h2>Detail pesanan</h2>
@@ -219,7 +255,10 @@ export default function OrderDetail({ orderId }) {
           ))}
           <div className="summary-row">
             <span>Metode</span>
-            <span>{serviceLabel}</span>
+            <span>
+              {serviceLabel} ·{" "}
+              {order.paymentMethod === "qris" ? "QRIS" : "Bayar di tempat"}
+            </span>
           </div>
           <div className="summary-row summary-total">
             <span>Total</span>

@@ -19,6 +19,18 @@ export default function OwnerProfilePage() {
     status: "Tutup",
     hours: "",
   });
+  const [qrisFile, setQrisFile] = useState(null);
+  const [qrisPreview, setQrisPreview] = useState("");
+
+  useEffect(() => {
+    if (!qrisFile) {
+      setQrisPreview("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(qrisFile);
+    setQrisPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [qrisFile]);
 
   useEffect(() => {
     if (!canteen) return;
@@ -37,7 +49,14 @@ export default function OwnerProfilePage() {
 
   async function submit(event) {
     event.preventDefault();
-    if (canteen) await updateCanteen(canteen.id, values);
+    if (canteen) {
+      const saved = await updateCanteen(canteen.id, {
+        ...values,
+        qrisFile,
+        qrisImage: canteen.qrisImage,
+      });
+      if (saved) setQrisFile(null);
+    }
   }
 
   return (
@@ -121,6 +140,30 @@ export default function OwnerProfilePage() {
                     placeholder="Ceritakan usaha dan menu andalan kantin."
                   />
                 </FormField>
+              </div>
+              <div className="span-two">
+                <FormField
+                  id="profile-qris"
+                  label="Kode QRIS untuk pembayaran online"
+                  hint="Unggah gambar QRIS (JPG, PNG, atau WebP, maksimal 5 MB)."
+                >
+                  <input
+                    className="field-input"
+                    id="profile-qris"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) =>
+                      setQrisFile(event.target.files?.[0] || null)
+                    }
+                  />
+                </FormField>
+                {(qrisFile || canteen?.qrisImage) && (
+                  <img
+                    className="owner-qris-preview"
+                    src={qrisPreview || canteen.qrisImage}
+                    alt="Pratinjau kode QRIS"
+                  />
+                )}
               </div>
             </div>
             <div className="pickup-note">

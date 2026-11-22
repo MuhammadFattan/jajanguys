@@ -66,6 +66,13 @@ export default function Navbar() {
           </Link>
         </div>
         <div className="mobile-header-actions">
+          <Link
+            href="/login"
+            className="icon-button mobile-login-link"
+            aria-label={currentUser ? "Profil akun" : "Masuk"}
+          >
+            <UserRound size={19} />
+          </Link>
           <Link href="/search" className="icon-button" aria-label="Cari">
             <Search size={19} />
           </Link>

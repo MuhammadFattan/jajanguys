@@ -4,9 +4,11 @@ import GlobalChrome from "@/components/GlobalChrome";
 
 export const metadata = {
   title: "Makan Enak di Kampus",
-  description:
-    "Temukan makanan favoritmu.",
-  icons: { icon: "/brand/kantin-icon.svg" },
+  description: "Temukan makanan favoritmu.",
+  icons: {
+    icon: "/brand/kantin-icon.svg",
+    apple: "/brand/kantin-app-icon.png",
+  },
 };
 
 export default function RootLayout({ children }) {

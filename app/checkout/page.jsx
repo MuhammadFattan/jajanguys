@@ -13,18 +13,19 @@ import {
 } from "lucide-react";
 import { Button, EmptyState, FormField, PageHeading } from "@/components/ui";
 import FoodImage from "@/components/FoodImage";
+import QrisDownload from "@/components/QrisDownload";
 import { useStore } from "@/context/StoreContext";
 import { formatRupiah } from "@/lib/utils";
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, products, canteens, currentUser, placeOrder } =
-    useStore();
+  const { cart, products, canteens, currentUser, placeOrder } = useStore();
   const [values, setValues] = useState({
     name: currentUser?.role === "student" ? currentUser.name : "",
     phone: currentUser?.role === "student" ? currentUser.phone : "",
     note: "",
     fulfillmentMethod: "pickup",
+    paymentMethod: "cash",
   });
   const [submitting, setSubmitting] = useState(false);
   const items = cart
@@ -172,6 +173,60 @@ export default function CheckoutPage() {
               </span>
             </label>
           </div>
+          <h2 style={{ marginTop: 24 }}>Metode pembayaran</h2>
+          <div className="fulfillment-options">
+            <label
+              className={`fulfillment-option ${values.paymentMethod === "cash" ? "selected" : ""}`}
+            >
+              <input
+                type="radio"
+                name="payment"
+                value="cash"
+                checked={values.paymentMethod === "cash"}
+                onChange={(event) =>
+                  update("paymentMethod", event.target.value)
+                }
+              />
+              <Store size={18} />
+              <span>
+                <b>Bayar di tempat</b>
+                <small>Bayar langsung saat mengambil pesanan</small>
+              </span>
+            </label>
+            <label
+              className={`fulfillment-option ${values.paymentMethod === "qris" ? "selected" : ""} ${!canteen?.qrisImage ? "disabled" : ""}`}
+            >
+              <input
+                type="radio"
+                name="payment"
+                value="qris"
+                checked={values.paymentMethod === "qris"}
+                disabled={!canteen?.qrisImage}
+                onChange={(event) =>
+                  update("paymentMethod", event.target.value)
+                }
+              />
+              <Check size={18} />
+              <span>
+                <b>QRIS</b>
+                <small>
+                  {canteen?.qrisImage
+                    ? "Pindai QRIS dan unggah screenshot pembayaran"
+                    : "QRIS belum tersedia di kantin ini"}
+                </small>
+              </span>
+            </label>
+          </div>
+          {values.paymentMethod === "qris" && canteen?.qrisImage && (
+            <div className="qris-preview">
+              <img src={canteen.qrisImage} alt={`QRIS ${canteen.name}`} />
+              <QrisDownload src={canteen.qrisImage} name={canteen.name} />
+              <p>
+                Bayar sebesar {formatRupiah(total)}. Setelah pesanan dibuat,
+                unggah screenshot bukti pembayaran di halaman detail pesanan.
+              </p>
+            </div>
+          )}
           {values.fulfillmentMethod === "pickup" ? (
             <div className="pickup-note">
               <Store size={15} />
@@ -239,7 +294,9 @@ export default function CheckoutPage() {
             <strong>{formatRupiah(total)}</strong>
           </div>
           <p className="summary-helper">
-            Pembayaran dilakukan sesuai ketentuan kantin saat mengambil pesanan.
+            {values.paymentMethod === "qris"
+              ? "Pesanan QRIS diproses setelah screenshot pembayaran dikirim."
+              : "Pembayaran dilakukan langsung di kantin saat mengambil pesanan."}
           </p>
         </aside>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ClipboardList,
@@ -33,11 +33,15 @@ export default function OwnerOrdersPage() {
     canteens,
     orders,
     updateOrderStatus,
+    sendOrderReadyPushNotification,
     requestConfirmation,
+    getPaymentProofUrl,
+    notify,
   } = useStore();
   const owner = owners.find((item) => item.id === currentUser?.id);
   const canteen = canteens.find((item) => item.ownerId === owner?.id);
   const [filter, setFilter] = useState("Semua");
+  const [proofUrls, setProofUrls] = useState({});
   const menu = useMemo(
     () =>
       orders.filter(
@@ -47,6 +51,30 @@ export default function OwnerOrdersPage() {
       ),
     [canteen?.id, filter, orders],
   );
+  useEffect(() => {
+    let active = true;
+    Promise.all(
+      menu
+        .filter((order) => order.paymentProofPath)
+        .map(async (order) => [
+          order.id,
+          await getPaymentProofUrl(order.paymentProofPath),
+        ]),
+    )
+      .then((entries) => {
+        if (active) setProofUrls(Object.fromEntries(entries));
+      })
+      .catch((error) => {
+        if (active)
+          notify(
+            error.message || "Bukti pembayaran tidak dapat dimuat.",
+            "error",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [getPaymentProofUrl, menu, notify]);
   async function cancel(order) {
     const confirmed = await requestConfirmation({
       title: `Batalkan pesanan ${order.id}?`,
@@ -113,10 +141,25 @@ export default function OwnerOrdersPage() {
                   />
                 </div>
                 <div className="order-fulfillment-summary">
-                  <b>
-                    Ambil di kantin
-                  </b>
+                  <b>Ambil di kantin</b>
+                  <span>
+                    {order.paymentMethod === "qris"
+                      ? "QRIS"
+                      : "Bayar di tempat"}
+                    {" · "}
+                    {order.paymentStatus}
+                  </span>
                 </div>
+                {order.paymentProofPath && proofUrls[order.id] && (
+                  <a
+                    className="text-link payment-proof-link"
+                    href={proofUrls[order.id]}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Lihat screenshot bukti pembayaran
+                  </a>
+                )}
                 <div className="console-order-items">
                   {order.items.map((item, index) => (
                     <div
@@ -138,14 +181,35 @@ export default function OwnerOrdersPage() {
                 <div className="console-order-foot">
                   <strong>Total {formatRupiah(order.total)}</strong>
                   <div className="console-order-actions">
+                    {order.paymentMethod === "qris" &&
+                      !order.paymentProofPath &&
+                      order.status === "Menunggu" && (
+                        <small className="payment-proof-required">
+                          Menunggu screenshot bukti pembayaran.
+                        </small>
+                      )}
                     {action && choices.includes(action[0]) && (
                       <Button
                         size="sm"
                         variant={action[0] === "Selesai" ? "primary" : "accent"}
+                        disabled={
+                          order.paymentMethod === "qris" &&
+                          !order.paymentProofPath &&
+                          action[0] === "Diproses"
+                        }
                         onClick={() => updateOrderStatus(order.id, action[0])}
                       >
                         <Icon size={14} />
                         {action[1]}
+                      </Button>
+                    )}
+                    {order.status === "Siap Diambil" && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => sendOrderReadyPushNotification(order.id)}
+                      >
+                        Kirim ulang push
                       </Button>
                     )}
                     {choices.includes("Dibatalkan") && (

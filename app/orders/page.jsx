@@ -5,6 +5,7 @@ import { ClipboardList } from "lucide-react";
 import OrderCard from "@/components/OrderCard";
 import { EmptyState, PageHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
+import PushNotificationSettings from "@/components/PushNotificationSettings";
 
 export default function OrdersPage() {
   const { orders, canteens, currentUser } = useStore();
@@ -19,6 +20,7 @@ export default function OrdersPage() {
         title="Riwayat pesanan"
         description="Lihat pesanan yang sudah dibuat dan pantau statusnya."
       />
+      {currentUser?.role === "student" && <PushNotificationSettings />}
       {currentUser?.role !== "student" ? (
         <EmptyState
           icon={ClipboardList}

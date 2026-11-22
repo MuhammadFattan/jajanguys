@@ -3,12 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Building2,
-  GraduationCap,
-  Store,
-} from "lucide-react";
+import { ArrowLeft, Building2, GraduationCap, Store } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { Button, FormField } from "@/components/ui";
 
@@ -31,6 +26,7 @@ export default function SignupPage() {
   const { registerStudent, registerOwner, notify } = useStore();
   const [values, setValues] = useState(initial);
   const [submitting, setSubmitting] = useState(false);
+
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
   }
@@ -189,9 +185,7 @@ export default function SignupPage() {
           {values.role === "owner" && (
             <>
               <div className="signup-section-divider">
-                <h2>
-                  Verifikasi pemilik
-                </h2>
+                <h2>Verifikasi pemilik</h2>
                 <p>
                   Admin meninjau informasi usaha sebelum kantin dapat menerima
                   pesanan.

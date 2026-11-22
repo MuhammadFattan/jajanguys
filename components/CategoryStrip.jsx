@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  Coffee,
-  Grid2X2,
-  Utensils,
-} from "lucide-react";
+import { Coffee, Grid2X2, Utensils } from "lucide-react";
 import { CATEGORIES } from "@/lib/data";
 
 const icons = {

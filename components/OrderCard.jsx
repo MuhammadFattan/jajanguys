@@ -37,7 +37,10 @@ export default function OrderCard({ order, canteen, showCustomer = false }) {
       </div>
       <div className="order-card-footer">
         <div className="order-card-total">
-          <span className="order-fulfillment-label">Ambil di kantin</span>
+          <span className="order-fulfillment-label">
+            Ambil di kantin ·{" "}
+            {order.paymentMethod === "qris" ? "QRIS" : "Bayar di tempat"}
+          </span>
           <strong>{formatRupiah(order.total)}</strong>
         </div>
         <Link className="text-link" href={`/orders/${order.id}`}>

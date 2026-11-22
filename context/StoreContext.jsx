@@ -23,6 +23,7 @@ const mapCanteen = (row) => ({
   description: row.description,
   location: row.location,
   image: row.image,
+  qrisImage: row.qris_image || "",
   status: row.status,
   hours: row.hours,
 });
@@ -54,6 +55,9 @@ const mapOrder = (row) => ({
   total: row.total,
   note: row.note,
   fulfillmentMethod: row.fulfillment_method,
+  paymentMethod: row.payment_method || "cash",
+  paymentStatus: row.payment_status || "Bayar di Tempat",
+  paymentProofPath: row.payment_proof_path || "",
   pickupMethod: "Ambil di Kantin",
   status: row.status,
   createdAt: row.created_at,
@@ -401,6 +405,7 @@ export function StoreProvider({ children }) {
             p_customer_name: form.name.trim(),
             p_phone: form.phone.trim(),
             p_note: form.note.trim(),
+            p_payment_method: form.paymentMethod,
           }),
         );
         setCart([]);
@@ -413,6 +418,52 @@ export function StoreProvider({ children }) {
       }
     },
     [cart, currentUser, notify, refreshData],
+  );
+
+  const sendOrderReadyPushNotification = useCallback(
+    async (orderId) => {
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!session)
+          throw new Error(
+            "Sesi berakhir. Masuk kembali untuk mengirim notifikasi.",
+          );
+        const response = await fetch("/api/notifications/order-ready", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ orderId }),
+        });
+        const result = await response.json();
+        if (!response.ok)
+          throw new Error(result.error || "Push notification gagal dikirim.");
+        if (!result.subscribed) {
+          notify(
+            "Status pesanan sudah siap, tetapi pembeli belum mengaktifkan push notification.",
+            "error",
+          );
+          return false;
+        }
+        notify(
+          result.failed
+            ? `Push terkirim ke ${result.sent} perangkat; ${result.failed} gagal.`
+            : "Push notification berhasil dikirim ke perangkat pembeli.",
+          result.failed ? "error" : "success",
+        );
+        return true;
+      } catch (error) {
+        notify(error.message || "Push notification gagal dikirim.", "error");
+        return false;
+      }
+    },
+    [notify],
   );
 
   const updateOrderStatus = useCallback(
@@ -432,14 +483,71 @@ export function StoreProvider({ children }) {
         );
         await refreshData();
         notify(`Status pesanan diperbarui menjadi ${status}.`);
+        if (status === "Siap Diambil")
+          await sendOrderReadyPushNotification(orderId);
         return true;
       } catch (error) {
         notify(error.message || "Status pesanan gagal diperbarui.", "error");
         return false;
       }
     },
-    [notify, orders, refreshData],
+    [notify, orders, refreshData, sendOrderReadyPushNotification],
   );
+
+  const submitPaymentProof = useCallback(
+    async (orderId, file) => {
+      try {
+        if (
+          !file ||
+          !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        ) {
+          throw new Error("Unggah screenshot berformat JPG, PNG, atau WebP.");
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error("Ukuran screenshot maksimal 5 MB.");
+        }
+        if (currentUser?.role !== "student") {
+          throw new Error(
+            "Masuk dengan akun pembeli untuk mengunggah bukti pembayaran.",
+          );
+        }
+
+        const supabase = getSupabaseClient();
+        const extension =
+          file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+        const path = `${currentUser.id}/${orderId}.${extension}`;
+        const { error: uploadError } = await supabase.storage
+          .from("payment-proofs")
+          .upload(path, file, {
+            upsert: true,
+            contentType: file.type,
+          });
+        if (uploadError) throw uploadError;
+        throwOnError(
+          await supabase.rpc("submit_payment_proof", {
+            p_order_id: orderId,
+            p_path: path,
+          }),
+        );
+        await refreshData(currentUser.id);
+        notify("Bukti pembayaran berhasil dikirim ke pemilik kantin.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Bukti pembayaran gagal diunggah.", "error");
+        return false;
+      }
+    },
+    [currentUser, notify, refreshData],
+  );
+
+  const getPaymentProofUrl = useCallback(async (path) => {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.storage
+      .from("payment-proofs")
+      .createSignedUrl(path, 300);
+    if (error) throw error;
+    return data.signedUrl;
+  }, []);
 
   const addProduct = useCallback(
     async (values) => {
@@ -648,6 +756,28 @@ export function StoreProvider({ children }) {
     async (id, changes) => {
       try {
         const supabase = getSupabaseClient();
+        let qrisImage = changes.qrisImage || "";
+        if (changes.qrisFile) {
+          const file = changes.qrisFile;
+          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            throw new Error("QRIS harus berupa JPG, PNG, atau WebP.");
+          }
+          if (file.size > 5 * 1024 * 1024) {
+            throw new Error("Ukuran gambar QRIS maksimal 5 MB.");
+          }
+          const extension =
+            file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+          const path = `${id}/qris.${extension}`;
+          const { error: uploadError } = await supabase.storage
+            .from("canteen-qris")
+            .upload(path, file, {
+              upsert: true,
+              contentType: file.type,
+            });
+          if (uploadError) throw uploadError;
+          qrisImage = supabase.storage.from("canteen-qris").getPublicUrl(path)
+            .data.publicUrl;
+        }
         throwOnError(
           await supabase
             .from("canteens")
@@ -657,6 +787,7 @@ export function StoreProvider({ children }) {
               description: changes.description.trim(),
               status: changes.status,
               hours: changes.hours.trim(),
+              qris_image: qrisImage,
             })
             .eq("id", id)
             .select("id")
@@ -801,6 +932,7 @@ export function StoreProvider({ children }) {
       clearCart,
       placeOrder,
       updateOrderStatus,
+      sendOrderReadyPushNotification,
       addProduct,
       updateProduct,
       deleteProduct,
@@ -808,6 +940,8 @@ export function StoreProvider({ children }) {
       updateOwner,
       toggleOwner,
       updateCanteen,
+      submitPaymentProof,
+      getPaymentProofUrl,
       authenticate,
       registerStudent,
       registerOwner,
@@ -837,6 +971,7 @@ export function StoreProvider({ children }) {
       clearCart,
       placeOrder,
       updateOrderStatus,
+      sendOrderReadyPushNotification,
       addProduct,
       updateProduct,
       deleteProduct,
@@ -844,6 +979,8 @@ export function StoreProvider({ children }) {
       updateOwner,
       toggleOwner,
       updateCanteen,
+      submitPaymentProof,
+      getPaymentProofUrl,
       authenticate,
       registerStudent,
       registerOwner,

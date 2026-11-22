@@ -9,9 +9,7 @@ import { Button, FormField, PageHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import { CATEGORIES, normalizeCategory } from "@/lib/data";
 
-const menuImages = [
-  ["Foto menu lokal", "/menu/Nasi_goreng.webp"],
-];
+const menuImages = [["Foto menu lokal", "/menu/Nasi_goreng.webp"]];
 
 export default function OwnerProductForm({ productId }) {
   const router = useRouter();

@@ -36,9 +36,7 @@ export default function CanteensPage() {
       )}
       <div style={{ marginTop: 28 }} className="pickup-note">
         <Store size={16} />
-        <span>
-          Pilih menu untuk dipesan dan diambil langsung di kantin.
-        </span>
+        <span>Pilih menu untuk dipesan dan diambil langsung di kantin.</span>
       </div>
     </div>
   );

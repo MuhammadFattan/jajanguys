@@ -19,7 +19,9 @@ export default function SearchPage() {
     const params = new URLSearchParams(window.location.search);
     setQuery(params.get("q") || "");
     const requestedCategory = params.get("category");
-    setCategory(requestedCategory ? normalizeCategory(requestedCategory) : "all");
+    setCategory(
+      requestedCategory ? normalizeCategory(requestedCategory) : "all",
+    );
   }, []);
   const normalized = query.trim().toLocaleLowerCase("id-ID");
   const foundCanteens = useMemo(

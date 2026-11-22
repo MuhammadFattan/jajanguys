@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { normalizeIndonesianPhone } from "@/lib/server-integrations";
 
 const requiredText = (value, label, minLength, maxLength) => {
   if (
@@ -11,6 +12,8 @@ const requiredText = (value, label, minLength, maxLength) => {
   return value.trim();
 };
 
+export const runtime = "nodejs";
+
 export async function POST(request) {
   const authorization = request.headers.get("authorization") || "";
   const accessToken = authorization.startsWith("Bearer ")
@@ -19,8 +22,7 @@ export async function POST(request) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const serviceRoleKey =
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return Response.json(
@@ -78,13 +80,20 @@ export async function POST(request) {
       throw new Error("Alamat email tidak valid.");
     }
 
+    let phone;
+    try {
+      phone = normalizeIndonesianPhone(body.phone);
+    } catch (error) {
+      throw new Error(error.message || "Nomor telepon tidak valid.");
+    }
+
     const { error: inviteError } =
       await adminClient.auth.admin.inviteUserByEmail(email, {
         redirectTo: `${new URL(request.url).origin}/reset-password`,
         data: {
           name: requiredText(body.name, "Nama pemilik", 2, 100),
           username,
-          phone: requiredText(body.phone, "Nomor telepon", 8, 30),
+          phone,
           role: "owner",
           canteen_name: requiredText(body.canteenName, "Nama kantin", 2, 120),
           location: requiredText(body.location, "Lokasi", 2, 180),
@@ -99,6 +108,7 @@ export async function POST(request) {
 
     return Response.json({ invited: true }, { status: 201 });
   } catch (error) {
+    console.error("Invite owner route error:", error);
     return Response.json(
       { error: error.message || "Undangan pemilik gagal dikirim." },
       { status: 400 },

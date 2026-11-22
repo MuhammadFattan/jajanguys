@@ -131,7 +131,11 @@ export default function ConsoleShell({ type = "owner", title, children }) {
           })}
         </nav>
         <div className="sidebar-bottom">
-          <button type="button" className="logout-link" onClick={leaveWorkspace}>
+          <button
+            type="button"
+            className="logout-link"
+            onClick={leaveWorkspace}
+          >
             <LogOut size={17} />
             Keluar
           </button>
@@ -155,7 +159,10 @@ export default function ConsoleShell({ type = "owner", title, children }) {
             <ChevronRight size={14} />
             {title}
           </div>
-          <Link href={isAdmin ? "/admin" : "/owner/profile"} className="console-profile">
+          <Link
+            href={isAdmin ? "/admin" : "/owner/profile"}
+            className="console-profile"
+          >
             <span className="avatar-mini">{activeUser?.name?.[0] || "U"}</span>
             <span>
               {activeUser?.name ||
