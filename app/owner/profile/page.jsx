@@ -19,8 +19,20 @@ export default function OwnerProfilePage() {
     status: "Tutup",
     hours: "",
   });
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
   const [qrisFile, setQrisFile] = useState(null);
   const [qrisPreview, setQrisPreview] = useState("");
+
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreview("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(imageFile);
+    setImagePreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [imageFile]);
 
   useEffect(() => {
     if (!qrisFile) {
@@ -52,10 +64,15 @@ export default function OwnerProfilePage() {
     if (canteen) {
       const saved = await updateCanteen(canteen.id, {
         ...values,
+        imageFile,
+        image: canteen.image,
         qrisFile,
         qrisImage: canteen.qrisImage,
       });
-      if (saved) setQrisFile(null);
+      if (saved) {
+        setImageFile(null);
+        setQrisFile(null);
+      }
     }
   }
 
@@ -68,7 +85,7 @@ export default function OwnerProfilePage() {
       />
       <div className="profile-card">
         <div className="profile-preview">
-          <FoodImage src={canteen?.image} alt={canteen?.name} />
+          <FoodImage src={imagePreview || canteen?.image} alt={canteen?.name} />
           <div>
             <b>{values.name || "Nama kantin"}</b>
             <small>
@@ -138,6 +155,23 @@ export default function OwnerProfilePage() {
                       change("description", event.target.value)
                     }
                     placeholder="Ceritakan usaha dan menu andalan kantin."
+                  />
+                </FormField>
+              </div>
+              <div className="span-two">
+                <FormField
+                  id="profile-image"
+                  label="Gambar kantin / UMKM"
+                  hint="Unggah gambar JPG, PNG, atau WebP, maksimal 5 MB."
+                >
+                  <input
+                    className="field-input"
+                    id="profile-image"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) =>
+                      setImageFile(event.target.files?.[0] || null)
+                    }
                   />
                 </FormField>
               </div>

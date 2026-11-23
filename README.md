@@ -17,7 +17,8 @@ Marketplace kantin kampus berbasis Next.js. Katalog, akun, pemilik, dan pesanan 
    [`20261119090000_whatsapp_otp.sql`](./supabase/migrations/20261119090000_whatsapp_otp.sql),
    [`20261121030000_whatsapp_otp_email_binding.sql`](./supabase/migrations/20261121030000_whatsapp_otp_email_binding.sql),
    [`20261121100000_web_push_subscriptions.sql`](./supabase/migrations/20261121100000_web_push_subscriptions.sql),
-   dan [`20261122190000_disable_signup_phone_otp.sql`](./supabase/migrations/20261122190000_disable_signup_phone_otp.sql).
+   [`20261122190000_disable_signup_phone_otp.sql`](./supabase/migrations/20261122190000_disable_signup_phone_otp.sql),
+   dan [`20261123200000_canteen_images.sql`](./supabase/migrations/20261123200000_canteen_images.sql).
 3. Di **Authentication → URL Configuration**, set **Site URL** ke `https://jajanguys.vercel.app` dan tambahkan `https://jajanguys.vercel.app/login` serta `https://jajanguys.vercel.app/reset-password` sebagai redirect yang diizinkan. Pastikan template konfirmasi email menggunakan tautan `{{ .ConfirmationURL }}` agar Supabase meneruskan pengguna ke URL callback tersebut.
 4. Di pengaturan Authentication, atur konfirmasi email dan SMTP sesuai kebutuhan produksi. Pembatasan pengiriman email bawaan Supabase dapat menyebabkan `Email rate limit exceeded`, terutama jika banyak pendaftaran/percobaan dalam waktu singkat. Gunakan SMTP khusus yang sudah terverifikasi dan naikkan batas pengiriman yang tersedia di pengaturan Supabase; pembatas tersebut tidak dapat dinaikkan dari kode aplikasi.
 5. Daftarkan akun admin awal melalui pendaftaran aplikasi. Setelah akun tercatat di Supabase, ubah role akun tersebut dari SQL Editor:
@@ -65,6 +66,7 @@ Buka `http://localhost:3000`. Untuk production, jalankan `npm run build` lalu `n
 
 - Verifikasi nomor HP lewat OTP dinonaktifkan sementara. Pendaftar mengisi nomor telepon sebagai kontak; konfirmasi email Supabase tetap berlaku jika diaktifkan.
 - Pemilik mendaftar melalui `/signup`; data kantin menunggu keputusan admin. Admin dapat mengundang pemilik melalui dashboard, dan tautan undangan dikirim lewat email.
+- Pemilik dapat mengunggah dan mengganti gambar kantin/UMKM dari halaman **Profil Kantin**. Jalankan migrasi `20261123200000_canteen_images.sql` untuk menyiapkan penyimpanan gambarnya.
 - Admin awal harus disiapkan langsung di Supabase seperti langkah di atas. Pendaftaran publik tidak dapat membuat akun admin.
 - Produk hanya dapat dikelola pemilik kantin yang terhubung; RLS Supabase membatasi akses meskipun endpoint dipanggil di luar UI.
 - Pembeli dapat memilih bayar di tempat atau QRIS. Pemilik mengunggah QRIS dari profil kantin; untuk pembayaran QRIS, pembeli mengunduh/memindai QRIS lalu mengunggah screenshot bukti bayar sebelum kantin menerima pesanan. Bukti disimpan di bucket privat dan hanya dapat dilihat pembeli, pemilik kantin, dan admin.

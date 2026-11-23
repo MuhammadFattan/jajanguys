@@ -757,6 +757,30 @@ export function StoreProvider({ children }) {
     async (id, changes) => {
       try {
         const supabase = getSupabaseClient();
+        let image = changes.image || "";
+        if (changes.imageFile) {
+          const file = changes.imageFile;
+          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            throw new Error("Gambar kantin harus berupa JPG, PNG, atau WebP.");
+          }
+          if (file.size > 5 * 1024 * 1024) {
+            throw new Error("Ukuran gambar kantin maksimal 5 MB.");
+          }
+          const extension =
+            file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+          const path = `${id}/cover.${extension}`;
+          const { error: uploadError } = await supabase.storage
+            .from("canteen-images")
+            .upload(path, file, {
+              upsert: true,
+              contentType: file.type,
+              cacheControl: "0",
+            });
+          if (uploadError) throw uploadError;
+          image = supabase.storage.from("canteen-images").getPublicUrl(path)
+            .data.publicUrl;
+        }
+
         let qrisImage = changes.qrisImage || "";
         if (changes.qrisFile) {
           const file = changes.qrisFile;
@@ -786,6 +810,7 @@ export function StoreProvider({ children }) {
               name: changes.name.trim(),
               location: changes.location.trim(),
               description: changes.description.trim(),
+              image,
               status: changes.status,
               hours: changes.hours.trim(),
               qris_image: qrisImage,
