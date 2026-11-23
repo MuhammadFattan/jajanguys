@@ -84,26 +84,51 @@ function throwOnError(result) {
   return result.data;
 }
 
-async function uploadProductImage(supabase, file, canteenId, productId) {
+async function uploadProductImage(
+  supabase,
+  file,
+  ownerId,
+  canteenId,
+  productId,
+) {
   if (!canteenId || !productId) {
     throw new Error("Data kantin atau produk tidak ditemukan.");
   }
+
+  // Ambil identitas pengguna dari sesi Supabase.
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
+  }
+
+  // Pastikan pemilik sesuai dengan akun yang sedang login.
+  if (ownerId !== user.id) {
+    throw new Error("ID pemilik tidak sesuai dengan akun yang login.");
+  }
+
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     throw new Error("Foto produk harus berupa JPG, PNG, atau WebP.");
   }
+
   if (file.size > 5 * 1024 * 1024) {
     throw new Error("Ukuran foto produk maksimal 5 MB.");
   }
 
-  const path = `${canteenId}/${productId}/photo`;
-  const { error } = await supabase.storage
+  const path = `${user.id}/${canteenId}/${productId}/photo`;
+
+  const { error: uploadError } = await supabase.storage
     .from("product-images")
     .upload(path, file, {
       upsert: true,
       contentType: file.type,
       cacheControl: "0",
     });
-  if (error) throw error;
+
+  if (uploadError) throw uploadError;
 
   return supabase.storage.from("product-images").getPublicUrl(path).data
     .publicUrl;
@@ -585,6 +610,7 @@ export function StoreProvider({ children }) {
           ? await uploadProductImage(
               supabase,
               values.imageFile,
+              currentUser?.id,
               canteenId,
               productId,
             )
@@ -624,6 +650,7 @@ export function StoreProvider({ children }) {
           ? await uploadProductImage(
               supabase,
               changes.imageFile,
+              currentUser?.id,
               changes.canteenId || currentUser?.canteenId,
               id,
             )

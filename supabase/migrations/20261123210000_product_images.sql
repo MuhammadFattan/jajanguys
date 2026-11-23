@@ -21,17 +21,15 @@ create policy "Owners and admins manage product images"
   on storage.objects for all
   using (
     bucket_id = 'product-images'
-    and exists (
-      select 1 from public.canteens
-      where id::text = split_part(name, '/', 1)
-        and (owner_id = (select auth.uid()) or (select public.is_admin()))
+    and (
+      split_part(name, '/', 1) = (select auth.uid())::text
+      or (select public.is_admin())
     )
   )
   with check (
     bucket_id = 'product-images'
-    and exists (
-      select 1 from public.canteens
-      where id::text = split_part(name, '/', 1)
-        and (owner_id = (select auth.uid()) or (select public.is_admin()))
+    and (
+      split_part(name, '/', 1) = (select auth.uid())::text
+      or (select public.is_admin())
     )
   );
