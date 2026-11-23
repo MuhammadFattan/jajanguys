@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button, FormField } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import { getSupabaseClient } from "@/lib/supabase";
+import { getSiteUrl } from "@/lib/site-url";
 
 export default function ForgotPasswordPage() {
   const { notify } = useStore();
@@ -21,7 +22,7 @@ export default function ForgotPasswordPage() {
       const { error } = await supabase.auth.resetPasswordForEmail(
         email.trim(),
         {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: `${getSiteUrl()}/reset-password`,
         },
       );
       if (error) throw error;

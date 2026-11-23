@@ -9,6 +9,12 @@ export default function Navbar() {
   const pathname = usePathname();
   const { cart, currentUser } = useStore();
   const count = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const profileHref =
+    currentUser?.role === "owner"
+      ? "/owner/profile"
+      : currentUser?.role === "admin"
+        ? "/admin"
+        : "/login";
   const links = [
     { href: "/", label: "Beranda" },
     { href: "/search", label: "Cari" },
@@ -49,7 +55,7 @@ export default function Navbar() {
             <span>Keranjang</span>
             {count > 0 && <b className="cart-count">{count}</b>}
           </Link>
-          <Link href="/login" className="profile-link">
+          <Link href={profileHref} className="profile-link">
             {currentUser ? (
               <span className="avatar-mini">{currentUser.name[0]}</span>
             ) : (
@@ -67,7 +73,7 @@ export default function Navbar() {
         </div>
         <div className="mobile-header-actions">
           <Link
-            href="/login"
+            href={profileHref}
             className="icon-button mobile-login-link"
             aria-label={currentUser ? "Profil akun" : "Masuk"}
           >

@@ -18,8 +18,8 @@ Marketplace kantin kampus berbasis Next.js. Katalog, akun, pemilik, dan pesanan 
    [`20261121030000_whatsapp_otp_email_binding.sql`](./supabase/migrations/20261121030000_whatsapp_otp_email_binding.sql),
    [`20261121100000_web_push_subscriptions.sql`](./supabase/migrations/20261121100000_web_push_subscriptions.sql),
    dan [`20261122190000_disable_signup_phone_otp.sql`](./supabase/migrations/20261122190000_disable_signup_phone_otp.sql).
-3. Di **Authentication → URL Configuration**, set **Site URL** ke URL aplikasi dan tambahkan URL `/login` serta `/reset-password` sebagai redirect yang diizinkan.
-4. Di pengaturan Authentication, atur konfirmasi email dan SMTP sesuai kebutuhan produksi. Untuk produksi, gunakan SMTP yang terverifikasi, bukan layanan email uji bawaan.
+3. Di **Authentication → URL Configuration**, set **Site URL** ke `https://jajanguys.vercel.app` dan tambahkan `https://jajanguys.vercel.app/login` serta `https://jajanguys.vercel.app/reset-password` sebagai redirect yang diizinkan. Pastikan template konfirmasi email menggunakan tautan `{{ .ConfirmationURL }}` agar Supabase meneruskan pengguna ke URL callback tersebut.
+4. Di pengaturan Authentication, atur konfirmasi email dan SMTP sesuai kebutuhan produksi. Pembatasan pengiriman email bawaan Supabase dapat menyebabkan `Email rate limit exceeded`, terutama jika banyak pendaftaran/percobaan dalam waktu singkat. Gunakan SMTP khusus yang sudah terverifikasi dan naikkan batas pengiriman yang tersedia di pengaturan Supabase; pembatas tersebut tidak dapat dinaikkan dari kode aplikasi.
 5. Daftarkan akun admin awal melalui pendaftaran aplikasi. Setelah akun tercatat di Supabase, ubah role akun tersebut dari SQL Editor:
 
    ```sql
@@ -41,6 +41,7 @@ Isi `.env.local` dengan URL dan publishable key dari **Project Settings → API 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+NEXT_PUBLIC_SITE_URL=https://jajanguys.vercel.app
 SUPABASE_SECRET_KEY=your-supabase-secret-key
 NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY=your-vapid-public-key
 WEB_PUSH_VAPID_PRIVATE_KEY=your-vapid-private-key

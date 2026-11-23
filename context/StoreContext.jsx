@@ -11,6 +11,7 @@ import {
 } from "react";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { ORDER_TRANSITIONS } from "@/lib/data";
+import { getSiteUrl } from "@/lib/site-url";
 
 const StoreContext = createContext(null);
 const CART_STORAGE_KEY = "kantin-raden-fatah-cart-v1";
@@ -838,7 +839,7 @@ export function StoreProvider({ children }) {
           email: values.email.trim(),
           password: values.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/login`,
+            emailRedirectTo: `${getSiteUrl()}/login`,
             data: {
               name: values.name.trim(),
               username: values.username.trim().toLowerCase(),
@@ -871,7 +872,7 @@ export function StoreProvider({ children }) {
           email: values.email.trim(),
           password: values.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/login`,
+            emailRedirectTo: `${getSiteUrl()}/login`,
             data: {
               name: values.name.trim(),
               username: values.username.trim().toLowerCase(),

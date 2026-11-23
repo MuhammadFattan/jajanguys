@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { normalizeIndonesianPhone } from "@/lib/server-integrations";
+import { getSiteUrl } from "@/lib/site-url";
 
 const requiredText = (value, label, minLength, maxLength) => {
   if (
@@ -89,7 +90,7 @@ export async function POST(request) {
 
     const { error: inviteError } =
       await adminClient.auth.admin.inviteUserByEmail(email, {
-        redirectTo: `${new URL(request.url).origin}/reset-password`,
+        redirectTo: `${getSiteUrl()}/reset-password`,
         data: {
           name: requiredText(body.name, "Nama pemilik", 2, 100),
           username,
