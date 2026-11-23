@@ -9,8 +9,6 @@ import { Button, FormField, PageHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import { CATEGORIES, normalizeCategory } from "@/lib/data";
 
-const menuImages = [["Foto menu lokal", "/menu/Nasi_goreng.webp"]];
-
 export default function OwnerProductForm({ productId }) {
   const router = useRouter();
   const {
@@ -34,9 +32,22 @@ export default function OwnerProductForm({ productId }) {
     category: "makanan",
     description: "",
     price: "",
-    image: menuImages[0][1],
+    image: "/menu/Nasi_goreng.webp",
     available: true,
   });
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreview("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(imageFile);
+    setImagePreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [imageFile]);
+
   useEffect(() => {
     if (!editing) {
       setMissing(false);
@@ -51,7 +62,7 @@ export default function OwnerProductForm({ productId }) {
         category: normalizeCategory(existing.category),
         description: existing.description || "",
         price: String(existing.price || ""),
-        image: existing.image || menuImages[0][1],
+        image: existing.image || "/menu/Nasi_goreng.webp",
         available: existing.available !== false,
       });
       setMissing(false);
@@ -64,6 +75,7 @@ export default function OwnerProductForm({ productId }) {
     event.preventDefault();
     const payload = {
       ...values,
+      imageFile,
       price: Number(values.price),
       canteenId: product?.canteenId || canteen?.id,
     };
@@ -167,24 +179,28 @@ export default function OwnerProductForm({ productId }) {
                   placeholder="Contoh: 15000"
                 />
               </FormField>
-              <FormField
-                id="product-image"
-                label="Foto produk"
-                hint="Pilih foto yang tersedia. Foto produk dapat diganti melalui URL publik."
-              >
-                <select
-                  className="field-select"
+              <div className="span-two">
+                <FormField
                   id="product-image"
-                  value={values.image}
-                  onChange={(event) => change("image", event.target.value)}
+                  label="Foto produk"
+                  hint="Unggah foto JPG, PNG, atau WebP, maksimal 5 MB. Kosongkan jika ingin memakai gambar bawaan."
                 >
-                  {menuImages.map(([label, src]) => (
-                    <option key={src} value={src}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
+                  <input
+                    className="field-input"
+                    id="product-image"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) =>
+                      setImageFile(event.target.files?.[0] || null)
+                    }
+                  />
+                </FormField>
+                <img
+                  className="product-image-preview"
+                  src={imagePreview || values.image}
+                  alt={values.name || "Pratinjau foto produk"}
+                />
+              </div>
               <div className="span-two">
                 <label className="check-row">
                   <input

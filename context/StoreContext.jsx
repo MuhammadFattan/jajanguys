@@ -84,6 +84,31 @@ function throwOnError(result) {
   return result.data;
 }
 
+async function uploadProductImage(supabase, file, canteenId, productId) {
+  if (!canteenId || !productId) {
+    throw new Error("Data kantin atau produk tidak ditemukan.");
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Foto produk harus berupa JPG, PNG, atau WebP.");
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Ukuran foto produk maksimal 5 MB.");
+  }
+
+  const path = `${canteenId}/${productId}/photo`;
+  const { error } = await supabase.storage
+    .from("product-images")
+    .upload(path, file, {
+      upsert: true,
+      contentType: file.type,
+      cacheControl: "0",
+    });
+  if (error) throw error;
+
+  return supabase.storage.from("product-images").getPublicUrl(path).data
+    .publicUrl;
+}
+
 export function StoreProvider({ children }) {
   const [owners, setOwners] = useState([]);
   const [canteens, setCanteens] = useState([]);
@@ -554,16 +579,27 @@ export function StoreProvider({ children }) {
     async (values) => {
       try {
         const supabase = getSupabaseClient();
+        const productId = crypto.randomUUID();
+        const canteenId = values.canteenId || currentUser?.canteenId;
+        const image = values.imageFile
+          ? await uploadProductImage(
+              supabase,
+              values.imageFile,
+              canteenId,
+              productId,
+            )
+          : values.image || "/menu/Nasi_goreng.webp";
         const result = throwOnError(
           await supabase
             .from("products")
             .insert({
-              canteen_id: currentUser?.canteenId,
+              id: productId,
+              canteen_id: canteenId,
               name: values.name.trim(),
               description: values.description.trim(),
               category: values.category,
               price: Number(values.price),
-              image: values.image || "/menu/Nasi_goreng.webp",
+              image,
               available: Boolean(values.available),
             })
             .select("*")
@@ -584,6 +620,14 @@ export function StoreProvider({ children }) {
     async (id, changes) => {
       try {
         const supabase = getSupabaseClient();
+        const image = changes.imageFile
+          ? await uploadProductImage(
+              supabase,
+              changes.imageFile,
+              changes.canteenId || currentUser?.canteenId,
+              id,
+            )
+          : changes.image || "/menu/Nasi_goreng.webp";
         throwOnError(
           await supabase
             .from("products")
@@ -592,7 +636,7 @@ export function StoreProvider({ children }) {
               description: changes.description.trim(),
               category: changes.category,
               price: Number(changes.price),
-              image: changes.image || "/menu/Nasi_goreng.webp",
+              image,
               available: Boolean(changes.available),
             })
             .eq("id", id)
@@ -607,7 +651,7 @@ export function StoreProvider({ children }) {
         return false;
       }
     },
-    [notify, refreshData],
+    [currentUser?.canteenId, notify, refreshData],
   );
 
   const deleteProduct = useCallback(
@@ -757,30 +801,6 @@ export function StoreProvider({ children }) {
     async (id, changes) => {
       try {
         const supabase = getSupabaseClient();
-        let image = changes.image || "";
-        if (changes.imageFile) {
-          const file = changes.imageFile;
-          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-            throw new Error("Gambar kantin harus berupa JPG, PNG, atau WebP.");
-          }
-          if (file.size > 5 * 1024 * 1024) {
-            throw new Error("Ukuran gambar kantin maksimal 5 MB.");
-          }
-          const extension =
-            file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
-          const path = `${id}/cover.${extension}`;
-          const { error: uploadError } = await supabase.storage
-            .from("canteen-images")
-            .upload(path, file, {
-              upsert: true,
-              contentType: file.type,
-              cacheControl: "0",
-            });
-          if (uploadError) throw uploadError;
-          image = supabase.storage.from("canteen-images").getPublicUrl(path)
-            .data.publicUrl;
-        }
-
         let qrisImage = changes.qrisImage || "";
         if (changes.qrisFile) {
           const file = changes.qrisFile;
@@ -810,7 +830,6 @@ export function StoreProvider({ children }) {
               name: changes.name.trim(),
               location: changes.location.trim(),
               description: changes.description.trim(),
-              image,
               status: changes.status,
               hours: changes.hours.trim(),
               qris_image: qrisImage,

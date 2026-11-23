@@ -3006,6 +3006,13 @@ button {
   object-fit: contain;
   background: #fff;
 }
+.product-image-preview {
+  width: min(100%, 260px);
+  height: 170px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
 .order-created-note {
   margin: 14px 0;
 }

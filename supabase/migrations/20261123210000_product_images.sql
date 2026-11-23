@@ -1,7 +1,7 @@
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
-  'canteen-images',
-  'canteen-images',
+  'product-images',
+  'product-images',
   true,
   5242880,
   array['image/png', 'image/jpeg', 'image/webp']
@@ -11,16 +11,16 @@ set public = excluded.public,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
-drop policy if exists "Public can read canteen images" on storage.objects;
-create policy "Public can read canteen images"
+drop policy if exists "Public can read product images" on storage.objects;
+create policy "Public can read product images"
   on storage.objects for select
-  using (bucket_id = 'canteen-images');
+  using (bucket_id = 'product-images');
 
-drop policy if exists "Owners and admins manage canteen images" on storage.objects;
-create policy "Owners and admins manage canteen images"
+drop policy if exists "Owners and admins manage product images" on storage.objects;
+create policy "Owners and admins manage product images"
   on storage.objects for all
   using (
-    bucket_id = 'canteen-images'
+    bucket_id = 'product-images'
     and exists (
       select 1 from public.canteens
       where id::text = split_part(name, '/', 1)
@@ -28,7 +28,7 @@ create policy "Owners and admins manage canteen images"
     )
   )
   with check (
-    bucket_id = 'canteen-images'
+    bucket_id = 'product-images'
     and exists (
       select 1 from public.canteens
       where id::text = split_part(name, '/', 1)
