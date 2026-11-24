@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { StatusBadge } from "@/components/ui";
+import { getOrderDisplayStatus } from "@/lib/data";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
 export default function OrderCard({ order, canteen, showCustomer = false }) {
-  const displayStatus =
-    order.status === "Menunggu" ? "Menunggu Konfirmasi" : order.status;
+  const displayStatus = getOrderDisplayStatus(order);
   return (
     <article className="order-card">
       <div className="order-card-head">

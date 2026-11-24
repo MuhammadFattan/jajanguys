@@ -1,19 +1,40 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ClipboardList } from "lucide-react";
 import OrderCard from "@/components/OrderCard";
 import { EmptyState, PageHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import PushNotificationSettings from "@/components/PushNotificationSettings";
 import NotificationPreferences from "@/components/NotificationPreferences";
+import { getOrderDisplayStatus } from "@/lib/data";
+
+const orderStatusFilters = [
+  "Menunggu Pembayaran",
+  "Menunggu Konfirmasi",
+  "Diproses",
+  "Siap Diambil",
+  "Selesai",
+  "Dibatalkan",
+];
 
 export default function OrdersPage() {
   const { orders, canteens, currentUser } = useStore();
+  const [filter, setFilter] = useState("Semua");
   const visibleOrders =
     currentUser?.role === "student"
-      ? orders.filter((order) => order.userId === currentUser.id)
+      ? orders
+          .filter((order) => order.userId === currentUser.id)
+          .sort(
+            (left, right) =>
+              new Date(right.createdAt).getTime() -
+              new Date(left.createdAt).getTime(),
+          )
       : [];
+  const filteredOrders = visibleOrders.filter(
+    (order) => filter === "Semua" || getOrderDisplayStatus(order) === filter,
+  );
   return (
     <div className="page-container">
       <PageHeading
@@ -35,15 +56,44 @@ export default function OrdersPage() {
           }
         />
       ) : visibleOrders.length ? (
-        <div className="order-list">
-          {visibleOrders.map((order) => (
-            <OrderCard
-              key={order.id}
-              order={order}
-              canteen={canteens.find((item) => item.id === order.canteenId)}
+        <>
+          <div className="console-filter-row">
+            <label className="filter-label" htmlFor="customer-order-filter">
+              Filter status
+            </label>
+            <select
+              id="customer-order-filter"
+              className="field-select"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            >
+              <option>Semua</option>
+              {orderStatusFilters.map((status) => (
+                <option key={status}>{status}</option>
+              ))}
+            </select>
+            <span className="table-secondary">
+              {filteredOrders.length} pesanan
+            </span>
+          </div>
+          {filteredOrders.length ? (
+            <div className="order-list">
+              {filteredOrders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  canteen={canteens.find((item) => item.id === order.canteenId)}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={ClipboardList}
+              title="Tidak ada pesanan pada status ini"
+              description="Pilih status lain untuk melihat riwayat pesanan."
             />
-          ))}
-        </div>
+          )}
+        </>
       ) : (
         <EmptyState
           icon={ClipboardList}

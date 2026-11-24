@@ -1,5 +1,13 @@
-import { getAuthenticatedPushUser } from "@/lib/notification-auth";
+import {
+  getActivePushRole,
+  getAuthenticatedPushUser,
+} from "@/lib/notification-auth";
 import { sendWebPush } from "@/lib/web-push";
+import {
+  claimPushDelivery,
+  completePushDelivery,
+  releasePushDelivery,
+} from "@/lib/push-delivery";
 
 export const runtime = "nodejs";
 
@@ -15,7 +23,12 @@ export async function POST(request) {
     typeof body !== "object" ||
     Array.isArray(body) ||
     typeof body.orderId !== "string" ||
-    !body.orderId
+    !body.orderId ||
+    (body.requestId !== undefined &&
+      (typeof body.requestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          body.requestId,
+        )))
   ) {
     return Response.json(
       { error: "Nomor pesanan tidak valid." },
@@ -29,16 +42,8 @@ export async function POST(request) {
       return Response.json({ error: "Sesi tidak valid." }, { status: 401 });
     }
     const { user, admin } = context;
-    const { data: profile, error: profileError } = await admin
-      .from("profiles")
-      .select("role, status")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
-    if (
-      !["owner", "admin"].includes(profile.role) ||
-      profile.status !== "Aktif"
-    ) {
+    const role = await getActivePushRole(admin, user.id);
+    if (!["owner", "admin"].includes(role)) {
       return Response.json(
         {
           error:
@@ -50,7 +55,7 @@ export async function POST(request) {
 
     const { data: order, error: orderError } = await admin
       .from("orders")
-      .select("id, user_id, status, canteen_id")
+      .select("id, user_id, status, canteen_id, updated_at")
       .eq("id", body.orderId)
       .single();
     if (orderError) throw orderError;
@@ -60,7 +65,7 @@ export async function POST(request) {
       .eq("id", order.canteen_id)
       .single();
     if (canteenError) throw canteenError;
-    if (profile.role !== "admin" && canteen.owner_id !== user.id) {
+    if (role !== "admin" && canteen.owner_id !== user.id) {
       return Response.json(
         { error: "Tidak memiliki akses ke pesanan ini." },
         { status: 403 },
@@ -101,6 +106,28 @@ export async function POST(request) {
       return Response.json({ sent: 0, subscribed: false });
     }
 
+    const eventKey = [
+      `order_status:${order.status}:${order.updated_at}`,
+      body.requestId || "",
+    ]
+      .filter(Boolean)
+      .join(":");
+    const claim = await claimPushDelivery(admin, {
+      order_id: order.id,
+      recipient_id: order.user_id,
+      event_key: eventKey,
+      event_type: "order_status",
+    });
+    if (!claim.claimed) {
+      return Response.json({
+        sent: claim.sent,
+        failed: claim.failed,
+        subscribed: true,
+        duplicate: true,
+        pending: claim.status === "pending",
+      });
+    }
+
     const results = await Promise.allSettled(
       subscriptions.map(async (entry) => {
         try {
@@ -133,10 +160,20 @@ export async function POST(request) {
     ).length;
     const failed = results.length - sent;
     if (!sent) {
+      try {
+        await releasePushDelivery(admin, claim.id);
+      } catch (error) {
+        console.error("Could not release failed push event:", error);
+      }
       return Response.json(
         { error: "Push notification gagal dikirim ke perangkat pembeli." },
         { status: 503 },
       );
+    }
+    try {
+      await completePushDelivery(admin, claim.id, sent, failed);
+    } catch (error) {
+      console.error("Could not record push delivery result:", error);
     }
     return Response.json({ sent, failed, subscribed: true });
   } catch (error) {

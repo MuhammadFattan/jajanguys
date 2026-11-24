@@ -309,9 +309,12 @@ export function StoreProvider({ children }) {
         .select("*, order_items(*)")
         .eq("user_id", profile.id)
         .order("created_at", { ascending: false });
-      nextOrders = throwOnError(orderResult).map(mapOrder);
-      if (nextOrders.length) {
-        const orderIds = nextOrders.map((order) => order.id);
+
+      const rawOrders = throwOnError(orderResult);
+
+      if (rawOrders.length) {
+        const orderIds = rawOrders.map((order) => order.id);
+
         const [canteenRatingResult, productRatingResult] = await Promise.all([
           supabase
             .from("canteen_ratings")
@@ -322,25 +325,32 @@ export function StoreProvider({ children }) {
             .select("order_id, product_id, rating")
             .in("order_id", orderIds),
         ]);
+
         const ratingsByOrder = new Map();
+
         for (const rating of throwOnError(canteenRatingResult)) {
           ratingsByOrder.set(rating.order_id, {
             canteenRating: rating.rating,
             productRatings: [],
           });
         }
+
         for (const rating of throwOnError(productRatingResult)) {
           const current = ratingsByOrder.get(rating.order_id) || {
             canteenRating: null,
             productRatings: [],
           };
+
           current.productRatings.push({
             productId: rating.product_id,
             rating: rating.rating,
           });
+
           ratingsByOrder.set(rating.order_id, current);
         }
-        nextOrders = nextOrders.map((order) =>
+
+        // Petakan data Supabase satu kali saja.
+        nextOrders = rawOrders.map((order) =>
           mapOrder(
             order,
             ratingsByOrder.get(order.id) || {
@@ -349,6 +359,8 @@ export function StoreProvider({ children }) {
             },
           ),
         );
+      } else {
+        nextOrders = [];
       }
     }
 
@@ -647,32 +659,36 @@ export function StoreProvider({ children }) {
 
   const clearCart = useCallback(() => setCart([]), []);
 
-  const notifyCanteenOfOrderActivity = useCallback(async (orderId) => {
-    const supabase = getSupabaseClient();
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession();
-    if (sessionError) throw sessionError;
-    if (!session) throw new Error("Sesi berakhir. Masuk kembali.");
-    const response = await fetch("/api/notifications/order-activity", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ orderId }),
-    });
-    const result = await response.json();
-    if (!response.ok)
-      throw new Error(result.error || "Notifikasi kantin gagal dikirim.");
-    if (result.failed) {
-      throw new Error(
-        `Notifikasi gagal dikirim ke ${result.failed} perangkat pemilik kantin.`,
-      );
-    }
-    return result;
-  }, []);
+  const notifyCanteenOfOrderActivity = useCallback(
+    async (orderId) => {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session) throw new Error("Sesi berakhir. Masuk kembali.");
+      const response = await fetch("/api/notifications/order-activity", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ orderId }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Notifikasi kantin gagal dikirim.");
+      if (result.failed) {
+        notify(
+          `Push diterima oleh ${result.sent} perangkat pemilik kantin; ${result.failed} perangkat gagal.`,
+          "success",
+        );
+      }
+      return result;
+    },
+    [notify],
+  );
 
   const placeOrder = useCallback(
     async (form) => {
@@ -720,7 +736,7 @@ export function StoreProvider({ children }) {
   );
 
   const sendOrderReadyPushNotification = useCallback(
-    async (orderId) => {
+    async (orderId, requestId) => {
       try {
         const supabase = getSupabaseClient();
         const {
@@ -738,7 +754,10 @@ export function StoreProvider({ children }) {
             Authorization: `Bearer ${session.access_token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ orderId }),
+          body: JSON.stringify({
+            orderId,
+            ...(requestId ? { requestId } : {}),
+          }),
         });
         const result = await response.json();
         if (!response.ok)
@@ -750,11 +769,24 @@ export function StoreProvider({ children }) {
           );
           return false;
         }
+        if (result.duplicate) {
+          notify(
+            result.pending
+              ? "Push untuk status ini sedang diproses."
+              : result.sent
+                ? `Push untuk status ini sudah diterima oleh ${result.sent} perangkat${result.failed ? `; ${result.failed} gagal` : ""}.`
+                : "Push untuk status ini sudah pernah diproses.",
+            "success",
+          );
+          return true;
+        }
         notify(
           result.failed
             ? `Push terkirim ke ${result.sent} perangkat; ${result.failed} gagal.`
-            : "Push notification berhasil dikirim ke perangkat pembeli.",
-          result.failed ? "error" : "success",
+            : result.sent
+              ? "Push notification berhasil dikirim ke perangkat pembeli."
+              : "Push untuk status ini sudah pernah dikirim.",
+          "success",
         );
         return true;
       } catch (error) {

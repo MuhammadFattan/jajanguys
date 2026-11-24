@@ -1,4 +1,7 @@
-import { getAuthenticatedPushUser } from "@/lib/notification-auth";
+import {
+  getActivePushRole,
+  getAuthenticatedPushUser,
+} from "@/lib/notification-auth";
 
 const PUSH_SERVICE_HOSTS = [
   "fcm.googleapis.com",
@@ -59,21 +62,17 @@ export async function POST(request) {
     return Response.json({ error: "Sesi tidak valid." }, { status: 401 });
   }
   const { user, admin } = context;
-  const { data: profile, error: profileError } = await admin
-    .from("profiles")
-    .select("role, status")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (profileError) {
+  let role;
+  try {
+    role = await getActivePushRole(admin, user.id);
+  } catch (error) {
+    console.error("Push role lookup failed:", error);
     return Response.json(
       { error: "Profil pengguna tidak dapat diperiksa." },
       { status: 503 },
     );
   }
-  if (
-    !["student", "owner"].includes(profile?.role) ||
-    profile.status !== "Aktif"
-  ) {
+  if (!["student", "owner"].includes(role)) {
     return Response.json(
       {
         error:

@@ -2159,8 +2159,15 @@ button {
 }
 .console-order-head h3 {
   font-size: 12px;
+  font-weight: 400;
   margin: 0;
   color: var(--navy);
+}
+.console-order-customer {
+  font-weight: 700;
+}
+.order-fulfillment-summary strong {
+  font-weight: 700;
 }
 .console-order-head small {
   display: block;
@@ -2181,7 +2188,8 @@ button {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 600;
   color: #768297;
 }
 .console-order-foot {
@@ -2192,6 +2200,7 @@ button {
 }
 .console-order-foot strong {
   font-size: 12px;
+  font-weight: 700;
   color: var(--navy);
 }
 .console-order-actions {
@@ -3286,6 +3295,7 @@ button {
 }
 .console-order-item {
   font-size: 13px;
+  color: var(--navy);
 }
 .console-order-foot strong {
   font-size: 16px;

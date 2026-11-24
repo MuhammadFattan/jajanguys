@@ -21,7 +21,8 @@ Marketplace kantin kampus berbasis Next.js. Katalog, akun, pemilik, dan pesanan 
    [`20261123210000_product_images.sql`](./supabase/migrations/20261123210000_product_images.sql),
    [`20261123220000_product_images_rls_fix.sql`](./supabase/migrations/20261123220000_product_images_rls_fix.sql),
    [`20261124060000_canteen_profile_images.sql`](./supabase/migrations/20261124060000_canteen_profile_images.sql),
-   dan [`20261124210000_realtime_feedback_ratings.sql`](./supabase/migrations/20261124210000_realtime_feedback_ratings.sql).
+   [`20261124210000_realtime_feedback_ratings.sql`](./supabase/migrations/20261124210000_realtime_feedback_ratings.sql),
+   dan [`20261124211500_push_idempotency_history.sql`](./supabase/migrations/20261124211500_push_idempotency_history.sql).
 3. Di **Authentication → URL Configuration**, set **Site URL** ke `https://jajanguys.vercel.app` dan tambahkan `https://jajanguys.vercel.app/login` serta `https://jajanguys.vercel.app/reset-password` sebagai redirect yang diizinkan. Pastikan template konfirmasi email menggunakan tautan `{{ .ConfirmationURL }}` agar Supabase meneruskan pengguna ke URL callback tersebut.
 4. Di pengaturan Authentication, atur konfirmasi email dan SMTP sesuai kebutuhan produksi. Pembatasan pengiriman email bawaan Supabase dapat menyebabkan `Email rate limit exceeded`, terutama jika banyak pendaftaran/percobaan dalam waktu singkat. Gunakan SMTP khusus yang sudah terverifikasi dan naikkan batas pengiriman yang tersedia di pengaturan Supabase; pembatas tersebut tidak dapat dinaikkan dari kode aplikasi.
 5. Daftarkan akun admin awal melalui pendaftaran aplikasi. Setelah akun tercatat di Supabase, ubah role akun tersebut dari SQL Editor:
@@ -74,6 +75,7 @@ Buka `http://localhost:3000`. Untuk production, jalankan `npm run build` lalu `n
 - Produk hanya dapat dikelola pemilik kantin yang terhubung; RLS Supabase membatasi akses meskipun endpoint dipanggil di luar UI.
 - Pembeli dapat memilih bayar di tempat atau QRIS. Pemilik mengunggah QRIS dari profil kantin; untuk pembayaran QRIS, pembeli mengunduh/memindai QRIS lalu mengunggah screenshot bukti bayar sebelum kantin menerima pesanan. Bukti disimpan di bucket privat dan hanya dapat dilihat pembeli, pemilik kantin, dan admin.
 - Harga dan ketersediaan diperiksa kembali di database, total dihitung server-side, dan perubahan status pesanan divalidasi server-side. Saat status berubah menjadi siap diambil, aplikasi mengirim Web Push ke perangkat pembeli yang berlangganan.
+- Riwayat pelanggan dibaca dari Supabase dengan RLS yang membatasi pesanan ke akun pembuatnya. Notifikasi push yang sudah diaktifkan memakai Service Worker; penerimaan saat browser ditutup bergantung pada dukungan browser dan sistem operasi, sehingga perlu diuji pada perangkat target.
 
 ## Cakupan layanan
 

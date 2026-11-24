@@ -44,6 +44,7 @@ export default function OwnerOrdersPage() {
   const canteen = canteens.find((item) => item.ownerId === owner?.id);
   const [filter, setFilter] = useState("Semua");
   const [proofUrls, setProofUrls] = useState({});
+  const [resendingOrderId, setResendingOrderId] = useState(null);
   const menu = useMemo(
     () =>
       orders.filter(
@@ -87,6 +88,14 @@ export default function OwnerOrdersPage() {
     });
     if (confirmed) updateOrderStatus(order.id, "Dibatalkan");
   }
+  async function resendPush(orderId) {
+    setResendingOrderId(orderId);
+    try {
+      await sendOrderReadyPushNotification(orderId, crypto.randomUUID());
+    } finally {
+      setResendingOrderId(null);
+    }
+  }
   return (
     <ConsoleShell type="owner" title="Pesanan">
       <PageHeading
@@ -125,7 +134,7 @@ export default function OwnerOrdersPage() {
               <article className="console-order-card" key={order.id}>
                 <div className="console-order-head">
                   <div>
-                    <h3>Pesanan #{order.id}</h3>
+                    <h3 className="console-order-number">Pesanan #{order.id}</h3>
                     <strong className="console-order-customer">
                       {order.customerName}
                     </strong>
@@ -168,7 +177,7 @@ export default function OwnerOrdersPage() {
                       key={`${item.productId}-${index}`}
                       className="console-order-item"
                     >
-                      <span>
+                      <span className="console-order-item-name">
                         {item.productName} × {item.quantity}
                       </span>
                       <span>{formatRupiah(item.subtotal)}</span>
@@ -209,9 +218,12 @@ export default function OwnerOrdersPage() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => sendOrderReadyPushNotification(order.id)}
+                        disabled={resendingOrderId === order.id}
+                        onClick={() => resendPush(order.id)}
                       >
-                        Kirim ulang push
+                        {resendingOrderId === order.id
+                          ? "Mengirim..."
+                          : "Kirim ulang push"}
                       </Button>
                     )}
                     {choices.includes("Dibatalkan") && (
