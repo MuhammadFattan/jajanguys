@@ -3006,6 +3006,16 @@ button {
   object-fit: contain;
   background: #fff;
 }
+.profile-image-preview {
+  width: min(100%, 260px);
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.profile-image-preview .food-image {
+  height: 160px;
+}
 .product-image-preview {
   width: min(100%, 260px);
   height: 170px;

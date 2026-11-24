@@ -21,16 +21,26 @@ export default function OwnerProfilePage() {
   });
   const [qrisFile, setQrisFile] = useState(null);
   const [qrisPreview, setQrisPreview] = useState("");
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
 
   useEffect(() => {
-    if (!qrisFile) {
-      setQrisPreview("");
-      return;
+    if (qrisFile) {
+      const objectUrl = URL.createObjectURL(qrisFile);
+      setQrisPreview(objectUrl);
+      return () => URL.revokeObjectURL(objectUrl);
     }
-    const objectUrl = URL.createObjectURL(qrisFile);
-    setQrisPreview(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
+    setQrisPreview("");
   }, [qrisFile]);
+
+  useEffect(() => {
+    if (imageFile) {
+      const objectUrl = URL.createObjectURL(imageFile);
+      setImagePreview(objectUrl);
+      return () => URL.revokeObjectURL(objectUrl);
+    }
+    setImagePreview("");
+  }, [imageFile]);
 
   useEffect(() => {
     if (!canteen) return;
@@ -52,10 +62,15 @@ export default function OwnerProfilePage() {
     if (canteen) {
       const saved = await updateCanteen(canteen.id, {
         ...values,
+        imageFile,
+        image: canteen.image,
         qrisFile,
         qrisImage: canteen.qrisImage,
       });
-      if (saved) setQrisFile(null);
+      if (saved) {
+        setImageFile(null);
+        setQrisFile(null);
+      }
     }
   }
 
@@ -68,7 +83,7 @@ export default function OwnerProfilePage() {
       />
       <div className="profile-card">
         <div className="profile-preview">
-          <FoodImage src={canteen?.image} alt={canteen?.name} />
+          <FoodImage src={imagePreview || canteen?.image} alt={canteen?.name} />
           <div>
             <b>{values.name || "Nama kantin"}</b>
             <small>
@@ -140,6 +155,31 @@ export default function OwnerProfilePage() {
                     placeholder="Ceritakan usaha dan menu andalan kantin."
                   />
                 </FormField>
+              </div>
+              <div className="span-two">
+                <FormField
+                  id="profile-image"
+                  label="Foto profil UMKM"
+                  hint="Unggah JPG, PNG, atau WebP. Maksimal 5 MB."
+                >
+                  <input
+                    className="field-input"
+                    id="profile-image"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) =>
+                      setImageFile(event.target.files?.[0] || null)
+                    }
+                  />
+                </FormField>
+                {(imageFile || canteen?.image) && (
+                  <div className="profile-image-preview">
+                    <FoodImage
+                      src={imagePreview || canteen?.image}
+                      alt={`Foto ${canteen?.name || "UMKM"}`}
+                    />
+                  </div>
+                )}
               </div>
               <div className="span-two">
                 <FormField

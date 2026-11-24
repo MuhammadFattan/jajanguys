@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Search, ShoppingBag, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  ClipboardList,
+  Search,
+  ShoppingBag,
+  UserRound,
+} from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 
 export default function Navbar() {
@@ -18,7 +24,7 @@ export default function Navbar() {
   const links = [
     { href: "/", label: "Beranda" },
     { href: "/search", label: "Cari" },
-    { href: "/orders", label: "Pesanan" },
+    { href: "/orders", label: "Riwayat" },
   ];
   return (
     <header className="site-header">
@@ -72,6 +78,14 @@ export default function Navbar() {
           </Link>
         </div>
         <div className="mobile-header-actions">
+          <Link
+            href="/orders"
+            className="icon-button"
+            aria-label="Riwayat pesanan"
+            aria-current={pathname.startsWith("/orders") ? "page" : undefined}
+          >
+            <ClipboardList size={19} />
+          </Link>
           <Link
             href={profileHref}
             className="icon-button mobile-login-link"

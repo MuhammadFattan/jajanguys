@@ -245,6 +245,7 @@ export function StoreProvider({ children }) {
       const orderResult = await supabase
         .from("orders")
         .select("*, order_items(*)")
+        .eq("user_id", profile.id)
         .order("created_at", { ascending: false });
       nextOrders = throwOnError(orderResult).map(mapOrder);
     }
@@ -828,28 +829,84 @@ export function StoreProvider({ children }) {
     async (id, changes) => {
       try {
         const supabase = getSupabaseClient();
+
         let qrisImage = changes.qrisImage || "";
-        if (changes.qrisFile) {
-          const file = changes.qrisFile;
-          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-            throw new Error("QRIS harus berupa JPG, PNG, atau WebP.");
+        let image = changes.image || "";
+
+        if (changes.imageFile || changes.qrisFile) {
+          const {
+            data: { user },
+            error: authError,
+          } = await supabase.auth.getUser();
+
+          if (authError || !user) {
+            throw new Error(
+              "Sesi login tidak ditemukan. Silakan login kembali.",
+            );
           }
-          if (file.size > 5 * 1024 * 1024) {
-            throw new Error("Ukuran gambar QRIS maksimal 5 MB.");
+
+          if (changes.imageFile) {
+            const file = changes.imageFile;
+
+            if (
+              !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+            ) {
+              throw new Error("Foto UMKM harus berupa JPG, PNG, atau WebP.");
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+              throw new Error("Ukuran foto UMKM maksimal 5 MB.");
+            }
+
+            // Folder pertama menggunakan UID pengguna.
+            const path = `${id}/profile`;
+            
+            const { error: uploadError } = await supabase.storage
+              .from("canteen-images")
+              .upload(path, file, {
+                upsert: true,
+                contentType: file.type,
+                cacheControl: "0",
+              });
+
+            if (uploadError) throw uploadError;
+
+            image = supabase.storage.from("canteen-images").getPublicUrl(path)
+              .data.publicUrl;
           }
-          const extension =
-            file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
-          const path = `${id}/qris.${extension}`;
-          const { error: uploadError } = await supabase.storage
-            .from("canteen-qris")
-            .upload(path, file, {
-              upsert: true,
-              contentType: file.type,
-            });
-          if (uploadError) throw uploadError;
-          qrisImage = supabase.storage.from("canteen-qris").getPublicUrl(path)
-            .data.publicUrl;
+
+          if (changes.qrisFile) {
+            const file = changes.qrisFile;
+
+            if (
+              !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+            ) {
+              throw new Error("QRIS harus berupa JPG, PNG, atau WebP.");
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+              throw new Error("Ukuran gambar QRIS maksimal 5 MB.");
+            }
+
+            const extension =
+              file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+
+            const path = `${id}/qris.${extension}`;
+
+            const { error: uploadError } = await supabase.storage
+              .from("canteen-qris")
+              .upload(path, file, {
+                upsert: true,
+                contentType: file.type,
+              });
+
+            if (uploadError) throw uploadError;
+
+            qrisImage = supabase.storage.from("canteen-qris").getPublicUrl(path)
+              .data.publicUrl;
+          }
         }
+
         throwOnError(
           await supabase
             .from("canteens")
@@ -857,6 +914,7 @@ export function StoreProvider({ children }) {
               name: changes.name.trim(),
               location: changes.location.trim(),
               description: changes.description.trim(),
+              image,
               status: changes.status,
               hours: changes.hours.trim(),
               qris_image: qrisImage,
@@ -865,6 +923,7 @@ export function StoreProvider({ children }) {
             .select("id")
             .single(),
         );
+
         await refreshData();
         notify("Profil kantin berhasil diperbarui.");
         return true;
