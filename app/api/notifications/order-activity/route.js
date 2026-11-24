@@ -107,6 +107,11 @@ export async function POST(request) {
     const message = isNewOrder
       ? `${order.customer_name || "Pelanggan"} membuat pesanan di ${canteen.name}.`
       : `Pelanggan membatalkan pesanan dari ${canteen.name}.`;
+
+    // Hasil per perangkat:
+    //   true  -> terkirim
+    //   false -> endpoint kedaluwarsa (404/410), sudah dihapus; kondisi normal
+    //   throw -> gagal sungguhan
     const results = await Promise.allSettled(
       subscriptions.map(async (entry) => {
         try {
@@ -116,7 +121,7 @@ export async function POST(request) {
             url: "/owner/orders",
             tag: `order-activity-${order.id}`,
           });
-          return entry.endpoint;
+          return true;
         } catch (error) {
           if (error.statusCode === 404 || error.statusCode === 410) {
             const { error: deleteError } = await admin
@@ -124,20 +129,34 @@ export async function POST(request) {
               .delete()
               .eq("endpoint", entry.endpoint);
             if (deleteError) throw deleteError;
-          } else {
-            console.error(
-              "Web Push delivery failed:",
-              error.statusCode || error.message,
-            );
+            return false;
           }
+          console.error(
+            "Web Push delivery failed:",
+            error.statusCode || error.message,
+          );
           throw error;
         }
       }),
     );
     const sent = results.filter(
-      (result) => result.status === "fulfilled",
+      (result) => result.status === "fulfilled" && result.value,
     ).length;
-    const failed = results.length - sent;
+    const failed = results.filter(
+      (result) => result.status === "rejected",
+    ).length;
+
+    // Semua perangkat sudah kedaluwarsa: bukan error, tidak perlu retry.
+    if (!sent && !failed) {
+      try {
+        await completePushDelivery(admin, claim.id, 0, 0);
+      } catch (error) {
+        console.error("Could not record push delivery result:", error);
+      }
+      return Response.json({ sent: 0, subscribed: false });
+    }
+
+    // Gagal sungguhan di semua perangkat: lepas klaim agar bisa dicoba lagi.
     if (!sent) {
       try {
         await releasePushDelivery(admin, claim.id);
@@ -149,6 +168,7 @@ export async function POST(request) {
         { status: 503 },
       );
     }
+
     try {
       await completePushDelivery(admin, claim.id, sent, failed);
     } catch (error) {
@@ -158,7 +178,7 @@ export async function POST(request) {
   } catch (error) {
     console.error("Order activity push error:", error);
     return Response.json(
-      { error: error.message || "Push notification gagal dikirim." },
+      { error: "Push notification gagal dikirim." },
       { status: 503 },
     );
   }

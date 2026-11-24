@@ -3,6 +3,8 @@ import {
   getAuthenticatedPushUser,
 } from "@/lib/notification-auth";
 
+export const runtime = "nodejs";
+
 const PUSH_SERVICE_HOSTS = [
   "fcm.googleapis.com",
   "push.services.mozilla.com",
@@ -96,6 +98,7 @@ export async function POST(request) {
       .eq("endpoint", body.endpoint)
       .maybeSingle();
     if (error) {
+      console.error("Push status lookup failed:", error);
       return Response.json(
         { error: "Status langganan tidak dapat dimuat." },
         { status: 503 },
@@ -111,16 +114,24 @@ export async function POST(request) {
     );
   }
 
+  // Simpan hanya field yang dibutuhkan web-push, bukan seluruh body dari klien.
+  const { endpoint, keys } = body.subscription;
+  const cleanSubscription = {
+    endpoint,
+    keys: { p256dh: keys.p256dh, auth: keys.auth },
+  };
+
   const { error } = await admin.from("web_push_subscriptions").upsert(
     {
       user_id: user.id,
-      endpoint: body.subscription.endpoint,
-      subscription: body.subscription,
+      endpoint,
+      subscription: cleanSubscription,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "endpoint" },
   );
   if (error) {
+    console.error("Push subscription save failed:", error);
     return Response.json(
       { error: "Langganan push tidak dapat disimpan." },
       { status: 503 },
@@ -166,6 +177,7 @@ export async function DELETE(request) {
     .eq("user_id", user.id)
     .eq("endpoint", body.endpoint);
   if (error) {
+    console.error("Push subscription delete failed:", error);
     return Response.json(
       { error: "Langganan push tidak dapat dihapus." },
       { status: 503 },
