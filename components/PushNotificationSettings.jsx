@@ -49,6 +49,10 @@ export default function PushNotificationSettings() {
       "PushManager" in window &&
       "Notification" in window &&
       Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY);
+    console.log("push check", {
+      hasKey: Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY),
+      isSecure: window.isSecureContext,
+    });
     setSupported(isSupported);
     if (!isSupported)
       return () => {
