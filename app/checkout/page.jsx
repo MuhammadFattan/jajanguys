@@ -28,6 +28,7 @@ export default function CheckoutPage() {
     paymentMethod: "cash",
   });
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
   const items = cart
     .map((line) => ({
       line,
@@ -43,9 +44,19 @@ export default function CheckoutPage() {
     : null;
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: "" }));
   }
   async function submit(event) {
     event.preventDefault();
+    const nextErrors = {};
+    if (values.name.trim().length < 2)
+      nextErrors.name = "Nama pemesan minimal 2 karakter.";
+    if (values.phone.trim().length < 8)
+      nextErrors.phone = "Nomor telepon minimal 8 karakter.";
+    if (Object.keys(nextErrors).length) {
+      setErrors(nextErrors);
+      return;
+    }
     setSubmitting(true);
     try {
       const order = await placeOrder(values);
@@ -112,7 +123,12 @@ export default function CheckoutPage() {
         <form onSubmit={submit} className="checkout-card">
           <h2>Informasi pemesan</h2>
           <div className="checkout-form">
-            <FormField id="customer-name" label="Nama pemesan" required>
+            <FormField
+              id="customer-name"
+              label="Nama pemesan"
+              required
+              error={errors.name}
+            >
               <input
                 className="field-input"
                 id="customer-name"
@@ -123,7 +139,12 @@ export default function CheckoutPage() {
                 placeholder="Nama lengkap"
               />
             </FormField>
-            <FormField id="phone" label="Nomor telepon" required>
+            <FormField
+              id="phone"
+              label="Nomor telepon"
+              required
+              error={errors.phone}
+            >
               <input
                 className="field-input"
                 id="phone"

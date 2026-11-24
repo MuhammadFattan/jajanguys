@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MapPin, Package } from "lucide-react";
 import FoodImage from "@/components/FoodImage";
 import { StatusBadge } from "@/components/ui";
+import RatingSummary from "@/components/RatingSummary";
 
 export default function CanteenCard({ canteen, productCount = 0 }) {
   return (
@@ -12,6 +13,10 @@ export default function CanteenCard({ canteen, productCount = 0 }) {
       </div>
       <div className="canteen-card-body">
         <h3>{canteen.name}</h3>
+        <RatingSummary
+          average={canteen.ratingAverage}
+          count={canteen.ratingCount}
+        />
         <p className="muted-row">
           <MapPin size={15} />
           {canteen.location}

@@ -54,13 +54,6 @@ export async function POST(request) {
       .eq("id", body.orderId)
       .single();
     if (orderError) throw orderError;
-    if (order.status !== "Siap Diambil") {
-      return Response.json(
-        { error: "Pesanan belum berstatus siap diambil." },
-        { status: 409 },
-      );
-    }
-
     const { data: canteen, error: canteenError } = await admin
       .from("canteens")
       .select("name, owner_id")
@@ -71,6 +64,31 @@ export async function POST(request) {
       return Response.json(
         { error: "Tidak memiliki akses ke pesanan ini." },
         { status: 403 },
+      );
+    }
+
+    const statusMessages = {
+      Diproses: {
+        title: "Pesanan mulai diproses",
+        body: `Kantin ${canteen.name} mulai menyiapkan pesananmu.`,
+      },
+      "Siap Diambil": {
+        title: "Pesanan siap diambil",
+        body: `Pesananmu dari ${canteen.name} sudah siap. Silakan ambil di kantin.`,
+      },
+      Selesai: {
+        title: "Pesanan selesai",
+        body: `Pesananmu dari ${canteen.name} telah selesai.`,
+      },
+      Dibatalkan: {
+        title: "Pesanan dibatalkan",
+        body: `Pesananmu dari ${canteen.name} telah dibatalkan.`,
+      },
+    };
+    if (!statusMessages[order.status]) {
+      return Response.json(
+        { error: "Status pesanan ini tidak mendukung notifikasi." },
+        { status: 409 },
       );
     }
 
@@ -87,8 +105,7 @@ export async function POST(request) {
       subscriptions.map(async (entry) => {
         try {
           await sendWebPush(entry.subscription, {
-            title: "Pesanan siap diambil",
-            body: `Pesananmu dari ${canteen.name} sudah siap. Silakan ambil di kantin.`,
+            ...statusMessages[order.status],
             url: `/orders/${order.id}`,
             tag: `order-ready-${order.id}`,
           });

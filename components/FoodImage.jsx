@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Utensils } from "lucide-react";
 
 export default function FoodImage({ src, alt, className = "", fit = "cover" }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
   return (
     <div
       className={`food-image ${className} ${failed ? "food-image-fallback" : ""}`}

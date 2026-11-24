@@ -5,6 +5,7 @@ import { MapPin, Plus } from "lucide-react";
 import FoodImage from "@/components/FoodImage";
 import { useStore } from "@/context/StoreContext";
 import { formatRupiah } from "@/lib/utils";
+import RatingSummary from "@/components/RatingSummary";
 
 export default function ProductCard({ product, canteen, compact = false }) {
   const { addToCart } = useStore();
@@ -31,6 +32,10 @@ export default function ProductCard({ product, canteen, compact = false }) {
             <h3>{product.name}</h3>
           </Link>
         </div>
+        <RatingSummary
+          average={product.ratingAverage}
+          count={product.ratingCount}
+        />
         <Link
           href={`/canteens/${canteen?.id || product.canteenId}`}
           className="product-canteen"

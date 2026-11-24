@@ -14,6 +14,7 @@ import FoodImage from "@/components/FoodImage";
 import { Button, EmptyState } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import { formatRupiah } from "@/lib/utils";
+import RatingSummary from "@/components/RatingSummary";
 
 export default function ProductDetail({ productId }) {
   const { products, canteens, addToCart } = useStore();
@@ -51,7 +52,13 @@ export default function ProductDetail({ productId }) {
           <span className="eyebrow">{product.tag || "Menu kantin"}</span>
           <h1>{product.name}</h1>
           <p className="product-price-large">{formatRupiah(product.price)}</p>
-          <p className="product-description">{product.description}</p>
+          <RatingSummary
+            average={product.ratingAverage}
+            count={product.ratingCount}
+          />
+          {product.description && (
+            <p className="product-description">{product.description}</p>
+          )}
           <div className="product-info-box">
             <FoodImage src={canteen?.image} alt={canteen?.name || "Kantin"} />
             <span>

@@ -27,6 +27,9 @@ const mapCanteen = (row) => ({
   qrisImage: row.qris_image || "",
   status: row.status,
   hours: row.hours,
+  ratingAverage: Number(row.rating_average || 0),
+  ratingCount: Number(row.rating_count || 0),
+  createdAt: row.created_at,
 });
 
 const mapProduct = (row) => ({
@@ -38,9 +41,12 @@ const mapProduct = (row) => ({
   price: row.price,
   image: row.image,
   available: row.available,
+  ratingAverage: Number(row.rating_average || 0),
+  ratingCount: Number(row.rating_count || 0),
+  createdAt: row.created_at,
 });
 
-const mapOrder = (row) => ({
+const mapOrder = (row, ratings = {}) => ({
   id: row.id,
   userId: row.user_id,
   customerName: row.customer_name,
@@ -63,6 +69,8 @@ const mapOrder = (row) => ({
   status: row.status,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  canteenRating: ratings.canteenRating || null,
+  productRatings: ratings.productRatings || [],
 });
 
 const mapProfile = (row, canteens, application) => {
@@ -148,9 +156,22 @@ export function StoreProvider({ children }) {
   );
   const [backendError, setBackendError] = useState("");
   const [toasts, setToasts] = useState([]);
+  const [notificationSoundEnabled, setNotificationSoundEnabled] =
+    useState(true);
   const [confirmation, setConfirmation] = useState(null);
   const confirmResolver = useRef(null);
   const currentUserId = useRef(null);
+  const realtimeErrorNotified = useRef(false);
+  const knownOrderStatuses = useRef(new Map());
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("jajanguys-notification-sound");
+      if (saved !== null) setNotificationSoundEnabled(saved === "true");
+    } catch (error) {
+      console.warn("Preferensi suara notifikasi tidak dapat dibaca.", error);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -189,6 +210,47 @@ export function StoreProvider({ children }) {
       4200,
     );
   }, []);
+
+  const playNotificationSound = useCallback(() => {
+    if (!notificationSoundEnabled || typeof window === "undefined") return;
+    try {
+      if (!window.AudioContext) return;
+      const audio = new window.AudioContext();
+      const oscillator = audio.createOscillator();
+      const volume = audio.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 880;
+      volume.gain.setValueAtTime(0.12, audio.currentTime);
+      volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.18);
+      oscillator.connect(volume);
+      volume.connect(audio.destination);
+      oscillator.start();
+      oscillator.stop(audio.currentTime + 0.18);
+      oscillator.onended = () => void audio.close();
+    } catch (error) {
+      console.warn("Suara notifikasi tidak dapat diputar.", error);
+    }
+  }, [notificationSoundEnabled]);
+
+  const setNotificationSound = useCallback((enabled) => {
+    setNotificationSoundEnabled(enabled);
+    try {
+      window.localStorage.setItem(
+        "jajanguys-notification-sound",
+        String(enabled),
+      );
+    } catch (error) {
+      console.warn("Preferensi suara notifikasi tidak dapat disimpan.", error);
+    }
+  }, []);
+
+  const alertActivity = useCallback(
+    (_title, message) => {
+      notify(message);
+      playNotificationSound();
+    },
+    [notify, playNotificationSound],
+  );
 
   const refreshData = useCallback(async (userId) => {
     const supabase = getSupabaseClient();
@@ -248,6 +310,46 @@ export function StoreProvider({ children }) {
         .eq("user_id", profile.id)
         .order("created_at", { ascending: false });
       nextOrders = throwOnError(orderResult).map(mapOrder);
+      if (nextOrders.length) {
+        const orderIds = nextOrders.map((order) => order.id);
+        const [canteenRatingResult, productRatingResult] = await Promise.all([
+          supabase
+            .from("canteen_ratings")
+            .select("order_id, rating")
+            .in("order_id", orderIds),
+          supabase
+            .from("product_ratings")
+            .select("order_id, product_id, rating")
+            .in("order_id", orderIds),
+        ]);
+        const ratingsByOrder = new Map();
+        for (const rating of throwOnError(canteenRatingResult)) {
+          ratingsByOrder.set(rating.order_id, {
+            canteenRating: rating.rating,
+            productRatings: [],
+          });
+        }
+        for (const rating of throwOnError(productRatingResult)) {
+          const current = ratingsByOrder.get(rating.order_id) || {
+            canteenRating: null,
+            productRatings: [],
+          };
+          current.productRatings.push({
+            productId: rating.product_id,
+            rating: rating.rating,
+          });
+          ratingsByOrder.set(rating.order_id, current);
+        }
+        nextOrders = nextOrders.map((order) =>
+          mapOrder(
+            order,
+            ratingsByOrder.get(order.id) || {
+              canteenRating: null,
+              productRatings: [],
+            },
+          ),
+        );
+      }
     }
 
     setCanteens(nextCanteens);
@@ -336,6 +438,115 @@ export function StoreProvider({ children }) {
       subscription.unsubscribe();
     };
   }, [syncSession]);
+
+  useEffect(() => {
+    for (const order of orders) {
+      knownOrderStatuses.current.set(order.id, order.status);
+    }
+  }, [orders]);
+
+  useEffect(() => {
+    if (!hydrated || !isSupabaseConfigured()) return;
+    const supabase = getSupabaseClient();
+    let active = true;
+    let refreshTimer;
+    const channel = supabase.channel(
+      `jajanguys-live-${currentUser?.id || "guest"}`,
+    );
+    const tables = currentUser
+      ? [
+          "profiles",
+          "owner_applications",
+          "canteens",
+          "products",
+          "orders",
+          "order_items",
+        ]
+      : ["canteens", "products"];
+
+    for (const table of tables) {
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table },
+        (payload) => {
+          if (!active) return;
+          if (
+            table === "orders" &&
+            ["INSERT", "UPDATE"].includes(payload.eventType)
+          ) {
+            const order = payload.new;
+            const previousStatus = knownOrderStatuses.current.get(order.id);
+            const statusChanged =
+              payload.eventType === "UPDATE" &&
+              previousStatus !== undefined &&
+              previousStatus !== order.status;
+            knownOrderStatuses.current.set(order.id, order.status);
+            const isOwnerOrder =
+              currentUser.role === "owner" &&
+              currentUser.canteenId === order.canteen_id &&
+              (payload.eventType === "INSERT" || statusChanged);
+            const isCustomerOrder =
+              currentUser.role === "student" &&
+              order.user_id === currentUser.id &&
+              statusChanged;
+            if (isOwnerOrder || isCustomerOrder) {
+              alertActivity(
+                payload.eventType === "INSERT"
+                  ? "Pesanan baru"
+                  : "Status pesanan berubah",
+                payload.eventType === "INSERT"
+                  ? `Pesanan baru dari ${order.customer_name || "pelanggan"}.`
+                  : statusChanged
+                    ? `Status pesanan diperbarui menjadi ${order.status}.`
+                    : "",
+              );
+            }
+          }
+          window.clearTimeout(refreshTimer);
+          refreshTimer = window.setTimeout(() => {
+            if (active) {
+              void refreshData().catch((error) => {
+                console.error("Pembaruan data realtime gagal.", error);
+                notify(
+                  "Pembaruan langsung gagal dimuat. Periksa koneksi lalu coba lagi.",
+                  "error",
+                );
+              });
+            }
+          }, 120);
+        },
+      );
+    }
+
+    channel.subscribe((status) => {
+      if (!active) return;
+      if (status === "SUBSCRIBED") realtimeErrorNotified.current = false;
+      if (
+        (status === "CHANNEL_ERROR" || status === "TIMED_OUT") &&
+        !realtimeErrorNotified.current
+      ) {
+        realtimeErrorNotified.current = true;
+        notify(
+          "Koneksi realtime terputus. Data akan diperbarui kembali saat koneksi pulih.",
+          "error",
+        );
+      }
+    });
+
+    return () => {
+      active = false;
+      window.clearTimeout(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
+  }, [
+    alertActivity,
+    currentUser?.canteenId,
+    currentUser?.id,
+    currentUser?.role,
+    hydrated,
+    notify,
+    refreshData,
+  ]);
 
   useEffect(() => {
     if (!cartHydrated) return;
@@ -436,6 +647,33 @@ export function StoreProvider({ children }) {
 
   const clearCart = useCallback(() => setCart([]), []);
 
+  const notifyCanteenOfOrderActivity = useCallback(async (orderId) => {
+    const supabase = getSupabaseClient();
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!session) throw new Error("Sesi berakhir. Masuk kembali.");
+    const response = await fetch("/api/notifications/order-activity", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ orderId }),
+    });
+    const result = await response.json();
+    if (!response.ok)
+      throw new Error(result.error || "Notifikasi kantin gagal dikirim.");
+    if (result.failed) {
+      throw new Error(
+        `Notifikasi gagal dikirim ke ${result.failed} perangkat pemilik kantin.`,
+      );
+    }
+    return result;
+  }, []);
+
   const placeOrder = useCallback(
     async (form) => {
       if (currentUser?.role !== "student") {
@@ -463,13 +701,22 @@ export function StoreProvider({ children }) {
         setCart([]);
         await refreshData(currentUser.id);
         notify("Pesanan berhasil dibuat.");
+        try {
+          await notifyCanteenOfOrderActivity(orderId);
+        } catch (error) {
+          console.error("Notifikasi pesanan baru gagal dikirim.", error);
+          notify(
+            "Pesanan berhasil dibuat, tetapi notifikasi pemilik kantin gagal dikirim.",
+            "error",
+          );
+        }
         return { id: orderId };
       } catch (error) {
         notify(error.message || "Pesanan tidak dapat dibuat.", "error");
         return null;
       }
     },
-    [cart, currentUser, notify, refreshData],
+    [cart, currentUser, notify, notifyCanteenOfOrderActivity, refreshData],
   );
 
   const sendOrderReadyPushNotification = useCallback(
@@ -498,7 +745,7 @@ export function StoreProvider({ children }) {
           throw new Error(result.error || "Push notification gagal dikirim.");
         if (!result.subscribed) {
           notify(
-            "Status pesanan sudah siap, tetapi pembeli belum mengaktifkan push notification.",
+            "Status pesanan berubah, tetapi pelanggan belum mengaktifkan push notification.",
             "error",
           );
           return false;
@@ -535,8 +782,7 @@ export function StoreProvider({ children }) {
         );
         await refreshData();
         notify(`Status pesanan diperbarui menjadi ${status}.`);
-        if (status === "Siap Diambil")
-          await sendOrderReadyPushNotification(orderId);
+        await sendOrderReadyPushNotification(orderId);
         return true;
       } catch (error) {
         notify(error.message || "Status pesanan gagal diperbarui.", "error");
@@ -544,6 +790,60 @@ export function StoreProvider({ children }) {
       }
     },
     [notify, orders, refreshData, sendOrderReadyPushNotification],
+  );
+
+  const cancelCustomerOrder = useCallback(
+    async (orderId) => {
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase.rpc("cancel_customer_order", {
+            p_order_id: orderId,
+          }),
+        );
+        await refreshData(currentUser?.id);
+        notify("Pesanan berhasil dibatalkan.");
+        try {
+          await notifyCanteenOfOrderActivity(orderId);
+        } catch (error) {
+          console.error("Notifikasi pembatalan gagal dikirim.", error);
+          notify(
+            "Pesanan dibatalkan, tetapi notifikasi pemilik kantin gagal dikirim.",
+            "error",
+          );
+        }
+        return true;
+      } catch (error) {
+        notify(error.message || "Pesanan tidak dapat dibatalkan.", "error");
+        return false;
+      }
+    },
+    [currentUser?.id, notify, notifyCanteenOfOrderActivity, refreshData],
+  );
+
+  const submitOrderRating = useCallback(
+    async (orderId, canteenRating, productRatings) => {
+      try {
+        if (currentUser?.role !== "student") {
+          throw new Error("Masuk dengan akun pembeli untuk memberi rating.");
+        }
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase.rpc("submit_order_ratings", {
+            p_order_id: orderId,
+            p_canteen_rating: canteenRating,
+            p_product_ratings: productRatings,
+          }),
+        );
+        await refreshData(currentUser.id);
+        notify("Terima kasih, rating berhasil dikirim.");
+        return true;
+      } catch (error) {
+        notify(error.message || "Rating gagal dikirim.", "error");
+        return false;
+      }
+    },
+    [currentUser, notify, refreshData],
   );
 
   const submitPaymentProof = useCallback(
@@ -615,7 +915,7 @@ export function StoreProvider({ children }) {
               canteenId,
               productId,
             )
-          : values.image || "/menu/Nasi_goreng.webp";
+          : values.image || "/brand/image-placeholder.svg";
         const result = throwOnError(
           await supabase
             .from("products")
@@ -623,7 +923,7 @@ export function StoreProvider({ children }) {
               id: productId,
               canteen_id: canteenId,
               name: values.name.trim(),
-              description: values.description.trim(),
+              description: (values.description || "").trim(),
               category: values.category,
               price: Number(values.price),
               image,
@@ -655,13 +955,13 @@ export function StoreProvider({ children }) {
               changes.canteenId || currentUser?.canteenId,
               id,
             )
-          : changes.image || "/menu/Nasi_goreng.webp";
+          : changes.image || "/brand/image-placeholder.svg";
         throwOnError(
           await supabase
             .from("products")
             .update({
               name: changes.name.trim(),
-              description: changes.description.trim(),
+              description: (changes.description || "").trim(),
               category: changes.category,
               price: Number(changes.price),
               image,
@@ -860,7 +1160,7 @@ export function StoreProvider({ children }) {
 
             // Folder pertama menggunakan UID pengguna.
             const path = `${id}/profile`;
-            
+
             const { error: uploadError } = await supabase.storage
               .from("canteen-images")
               .upload(path, file, {
@@ -907,18 +1207,19 @@ export function StoreProvider({ children }) {
           }
         }
 
+        const updates = {
+          name: changes.name.trim(),
+          location: changes.location.trim(),
+          description: (changes.description || "").trim(),
+          image,
+          hours: (changes.hours || "").trim(),
+          qris_image: qrisImage,
+        };
+        if (changes.status) updates.status = changes.status;
         throwOnError(
           await supabase
             .from("canteens")
-            .update({
-              name: changes.name.trim(),
-              location: changes.location.trim(),
-              description: changes.description.trim(),
-              image,
-              status: changes.status,
-              hours: changes.hours.trim(),
-              qris_image: qrisImage,
-            })
+            .update(updates)
             .eq("id", id)
             .select("id")
             .single(),
@@ -929,6 +1230,33 @@ export function StoreProvider({ children }) {
         return true;
       } catch (error) {
         notify(error.message || "Profil kantin gagal diperbarui.", "error");
+        return false;
+      }
+    },
+    [notify, refreshData],
+  );
+
+  const setCanteenStatus = useCallback(
+    async (id, status) => {
+      if (!["Buka", "Tutup"].includes(status)) {
+        notify("Status kantin tidak valid.", "error");
+        return false;
+      }
+      try {
+        const supabase = getSupabaseClient();
+        throwOnError(
+          await supabase
+            .from("canteens")
+            .update({ status })
+            .eq("id", id)
+            .select("id")
+            .single(),
+        );
+        await refreshData();
+        notify(`Kantin sekarang ${status.toLowerCase()}.`);
+        return true;
+      } catch (error) {
+        notify(error.message || "Status kantin gagal diperbarui.", "error");
         return false;
       }
     },
@@ -1010,7 +1338,7 @@ export function StoreProvider({ children }) {
               role: "owner",
               canteen_name: values.canteenName.trim(),
               location: values.location.trim(),
-              description: values.description.trim(),
+              description: (values.description || "").trim(),
               products_list: values.products.trim(),
             },
           },
@@ -1056,6 +1384,7 @@ export function StoreProvider({ children }) {
       backendStatus,
       backendError,
       toasts,
+      notificationSoundEnabled,
       confirmation,
       addToCart,
       setCartQuantity,
@@ -1063,6 +1392,8 @@ export function StoreProvider({ children }) {
       clearCart,
       placeOrder,
       updateOrderStatus,
+      cancelCustomerOrder,
+      submitOrderRating,
       sendOrderReadyPushNotification,
       addProduct,
       updateProduct,
@@ -1071,6 +1402,7 @@ export function StoreProvider({ children }) {
       updateOwner,
       toggleOwner,
       updateCanteen,
+      setCanteenStatus,
       submitPaymentProof,
       getPaymentProofUrl,
       authenticate,
@@ -1080,6 +1412,7 @@ export function StoreProvider({ children }) {
       signOut,
       refreshData,
       notify,
+      setNotificationSound,
       dismissToast,
       requestConfirmation,
       settleConfirmation,
@@ -1095,6 +1428,7 @@ export function StoreProvider({ children }) {
       backendStatus,
       backendError,
       toasts,
+      notificationSoundEnabled,
       confirmation,
       addToCart,
       setCartQuantity,
@@ -1102,6 +1436,8 @@ export function StoreProvider({ children }) {
       clearCart,
       placeOrder,
       updateOrderStatus,
+      cancelCustomerOrder,
+      submitOrderRating,
       sendOrderReadyPushNotification,
       addProduct,
       updateProduct,
@@ -1110,6 +1446,7 @@ export function StoreProvider({ children }) {
       updateOwner,
       toggleOwner,
       updateCanteen,
+      setCanteenStatus,
       submitPaymentProof,
       getPaymentProofUrl,
       authenticate,
@@ -1119,6 +1456,7 @@ export function StoreProvider({ children }) {
       signOut,
       refreshData,
       notify,
+      setNotificationSound,
       dismissToast,
       requestConfirmation,
       settleConfirmation,

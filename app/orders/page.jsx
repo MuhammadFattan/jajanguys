@@ -6,6 +6,7 @@ import OrderCard from "@/components/OrderCard";
 import { EmptyState, PageHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import PushNotificationSettings from "@/components/PushNotificationSettings";
+import NotificationPreferences from "@/components/NotificationPreferences";
 
 export default function OrdersPage() {
   const { orders, canteens, currentUser } = useStore();
@@ -21,6 +22,7 @@ export default function OrdersPage() {
         description="Lihat pesanan yang sudah dibuat dan pantau statusnya."
       />
       {currentUser?.role === "student" && <PushNotificationSettings />}
+      {currentUser?.role === "student" && <NotificationPreferences />}
       {currentUser?.role !== "student" ? (
         <EmptyState
           icon={ClipboardList}

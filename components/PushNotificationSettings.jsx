@@ -174,8 +174,10 @@ export default function PushNotificationSettings() {
           {permission === "denied"
             ? "Izin diblokir di browser. Aktifkan kembali dari pengaturan situs."
             : subscribed
-              ? "Notifikasi akan muncul di perangkat ini saat pesanan siap."
-              : "Aktifkan agar mendapat kabar saat pesanan siap diambil."}
+              ? "Notifikasi pesanan akan muncul di perangkat ini."
+              : currentUser?.role === "owner"
+                ? "Aktifkan agar mendapat kabar tentang pesanan baru dan pembatalan."
+                : "Aktifkan agar mendapat kabar saat status pesanan berubah."}
         </p>
       </div>
       {subscribed ? (

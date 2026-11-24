@@ -4,11 +4,15 @@ import Link from "next/link";
 import { ArrowRight, ClipboardList, Package, Plus, Store } from "lucide-react";
 import ConsoleShell from "@/components/ConsoleShell";
 import OrderCard from "@/components/OrderCard";
-import { EmptyState, PageHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
+import { useState } from "react";
+import FoodImage from "@/components/FoodImage";
+import { Button, EmptyState, PageHeading, StatusBadge } from "@/components/ui";
 
 export default function OwnerDashboard() {
-  const { currentUser, owners, canteens, products, orders } = useStore();
+  const { currentUser, owners, canteens, products, orders, setCanteenStatus } =
+    useStore();
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const owner = owners.find((item) => item.id === currentUser?.id);
   const canteen = canteens.find((item) => item.ownerId === owner?.id);
   const canteenOrders = orders.filter((item) => item.canteenId === canteen?.id);
@@ -18,6 +22,18 @@ export default function OwnerDashboard() {
   const newOrders = canteenOrders.filter((item) => item.status === "Menunggu");
   const processing = canteenOrders.filter((item) => item.status === "Diproses");
   const activeProducts = canteenProducts.filter((item) => item.available);
+  async function toggleCanteenStatus() {
+    if (!canteen || updatingStatus) return;
+    setUpdatingStatus(true);
+    try {
+      await setCanteenStatus(
+        canteen.id,
+        canteen.status === "Buka" ? "Tutup" : "Buka",
+      );
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
   return (
     <ConsoleShell type="owner" title="Dashboard">
       <PageHeading
@@ -63,6 +79,38 @@ export default function OwnerDashboard() {
           </span>
         </Link>
       </div>
+      <section
+        className={`canteen-status-panel ${canteen?.status === "Buka" ? "is-open" : "is-closed"}`}
+      >
+        <div>
+          <span className="eyebrow">Status penerimaan pesanan</span>
+          <h2>
+            {canteen?.status === "Buka"
+              ? "Kantin sedang buka"
+              : "Kantin sedang tutup"}
+          </h2>
+          <p>
+            {canteen?.status === "Buka"
+              ? "Pelanggan dapat melihat menu dan membuat pesanan."
+              : "Pelanggan dapat melihat menu, tetapi belum dapat memesan."}
+          </p>
+        </div>
+        <div className="canteen-status-actions">
+          <StatusBadge status={canteen?.status || "Tutup"} />
+          <Button
+            variant={canteen?.status === "Buka" ? "danger-ghost" : "primary"}
+            size="md"
+            disabled={!canteen || updatingStatus}
+            onClick={toggleCanteenStatus}
+          >
+            {updatingStatus
+              ? "Menyimpan..."
+              : canteen?.status === "Buka"
+                ? "Tutup kantin"
+                : "Buka kantin"}
+          </Button>
+        </div>
+      </section>
       <section className="console-panel">
         <div className="console-panel-head">
           <div>
@@ -105,9 +153,7 @@ export default function OwnerDashboard() {
         <div className="product-grid">
           {canteenProducts.slice(0, 4).map((product) => (
             <div className="dashboard-mini-product" key={product.id}>
-              <div className="food-image">
-                <img src={product.image} alt={product.name} />
-              </div>
+              <FoodImage src={product.image} alt={product.name} />
               <b>{product.name}</b>
               <small>{product.available ? "Tersedia" : "Tidak tersedia"}</small>
             </div>

@@ -70,9 +70,15 @@ export async function POST(request) {
       { status: 503 },
     );
   }
-  if (profile?.role !== "student" || profile.status !== "Aktif") {
+  if (
+    !["student", "owner"].includes(profile?.role) ||
+    profile.status !== "Aktif"
+  ) {
     return Response.json(
-      { error: "Notifikasi pesanan hanya tersedia untuk akun pembeli aktif." },
+      {
+        error:
+          "Notifikasi hanya tersedia untuk akun pelanggan atau pemilik aktif.",
+      },
       { status: 403 },
     );
   }

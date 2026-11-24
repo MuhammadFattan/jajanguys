@@ -13,6 +13,8 @@ import { Button, EmptyState, PageHeading, StatusBadge } from "@/components/ui";
 import { ORDER_TRANSITIONS } from "@/lib/data";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, formatRupiah } from "@/lib/utils";
+import NotificationPreferences from "@/components/NotificationPreferences";
+import PushNotificationSettings from "@/components/PushNotificationSettings";
 
 function nextAction(order) {
   if (order.status === "Menunggu") return ["Diproses", "Terima Pesanan"];
@@ -92,6 +94,8 @@ export default function OwnerOrdersPage() {
         title="Pesanan masuk"
         description="Siapkan pesanan untuk diambil pelanggan setelah siap."
       />
+      <NotificationPreferences />
+      <PushNotificationSettings />
       <div className="console-filter-row">
         <label className="filter-label" htmlFor="order-status-filter">
           Status
@@ -121,12 +125,10 @@ export default function OwnerOrdersPage() {
               <article className="console-order-card" key={order.id}>
                 <div className="console-order-head">
                   <div>
-                    <h3>
-                      #{order.id}{" "}
-                      <span style={{ color: "#9aa3b1", fontWeight: 500 }}>
-                        · {order.customerName}
-                      </span>
-                    </h3>
+                    <h3>Pesanan #{order.id}</h3>
+                    <strong className="console-order-customer">
+                      {order.customerName}
+                    </strong>
                     <small>
                       {formatDate(order.createdAt)} ·{" "}
                       {order.phone || "Tanpa nomor telepon"}
@@ -140,15 +142,15 @@ export default function OwnerOrdersPage() {
                     }
                   />
                 </div>
-                <div className="order-fulfillment-summary">
-                  <b>Ambil di kantin</b>
-                  <span>
+                <div className="order-fulfillment-summary order-payment-emphasis">
+                  <b>Metode pembayaran</b>
+                  <strong>
                     {order.paymentMethod === "qris"
                       ? "QRIS"
                       : "Bayar di tempat"}
                     {" · "}
                     {order.paymentStatus}
-                  </span>
+                  </strong>
                 </div>
                 {order.paymentProofPath && proofUrls[order.id] && (
                   <a

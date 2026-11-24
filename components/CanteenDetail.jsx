@@ -8,7 +8,8 @@ import ProductCard from "@/components/ProductCard";
 import FoodImage from "@/components/FoodImage";
 import { EmptyState, StatusBadge } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
-import { normalizeCategory } from "@/lib/data";
+import { normalizeCategory, sortByRating } from "@/lib/data";
+import RatingSummary from "@/components/RatingSummary";
 
 export default function CanteenDetail({ canteenId }) {
   const { canteens, products } = useStore();
@@ -28,10 +29,12 @@ export default function CanteenDetail({ canteenId }) {
         />
       </div>
     );
-  const menu = products.filter(
-    (item) =>
-      item.canteenId === canteen.id &&
-      (category === "all" || normalizeCategory(item.category) === category),
+  const menu = sortByRating(
+    products.filter(
+      (item) =>
+        item.canteenId === canteen.id &&
+        (category === "all" || normalizeCategory(item.category) === category),
+    ),
   );
   return (
     <div className="page-container">
@@ -44,7 +47,11 @@ export default function CanteenDetail({ canteenId }) {
         <div className="detail-banner-copy">
           <StatusBadge status={canteen.status} />
           <h1>{canteen.name}</h1>
-          <p>{canteen.description}</p>
+          <RatingSummary
+            average={canteen.ratingAverage}
+            count={canteen.ratingCount}
+          />
+          {canteen.description && <p>{canteen.description}</p>}
           <div className="detail-meta">
             <span>
               <MapPin size={14} />

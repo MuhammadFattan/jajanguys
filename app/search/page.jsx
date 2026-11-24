@@ -8,7 +8,7 @@ import CategoryStrip from "@/components/CategoryStrip";
 import ProductCard from "@/components/ProductCard";
 import { EmptyState, PageHeading, SectionHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
-import { normalizeCategory } from "@/lib/data";
+import { normalizeCategory, sortByRating } from "@/lib/data";
 
 export default function SearchPage() {
   const router = useRouter();
@@ -26,28 +26,32 @@ export default function SearchPage() {
   const normalized = query.trim().toLocaleLowerCase("id-ID");
   const foundCanteens = useMemo(
     () =>
-      canteens.filter(
-        (item) =>
-          !normalized ||
-          `${item.name} ${item.location} ${item.description}`
-            .toLocaleLowerCase("id-ID")
-            .includes(normalized),
+      sortByRating(
+        canteens.filter(
+          (item) =>
+            !normalized ||
+            `${item.name} ${item.location} ${item.description}`
+              .toLocaleLowerCase("id-ID")
+              .includes(normalized),
+        ),
       ),
     [canteens, normalized],
   );
   const foundProducts = useMemo(
     () =>
-      products.filter((item) => {
-        const canteen = canteens.find((place) => place.id === item.canteenId);
-        const matchesText =
-          !normalized ||
-          `${item.name} ${item.description} ${canteen?.name || ""}`
-            .toLocaleLowerCase("id-ID")
-            .includes(normalized);
-        const matchesCategory =
-          category === "all" || normalizeCategory(item.category) === category;
-        return item.available && matchesText && matchesCategory;
-      }),
+      sortByRating(
+        products.filter((item) => {
+          const canteen = canteens.find((place) => place.id === item.canteenId);
+          const matchesText =
+            !normalized ||
+            `${item.name} ${item.description} ${canteen?.name || ""}`
+              .toLocaleLowerCase("id-ID")
+              .includes(normalized);
+          const matchesCategory =
+            category === "all" || normalizeCategory(item.category) === category;
+          return item.available && matchesText && matchesCategory;
+        }),
+      ),
     [canteens, category, normalized, products],
   );
 

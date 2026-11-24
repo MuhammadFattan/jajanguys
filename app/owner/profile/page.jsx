@@ -16,7 +16,6 @@ export default function OwnerProfilePage() {
     name: "",
     location: "",
     description: "",
-    status: "Tutup",
     hours: "",
   });
   const [qrisFile, setQrisFile] = useState(null);
@@ -48,10 +47,15 @@ export default function OwnerProfilePage() {
       name: canteen.name || "",
       location: canteen.location || "",
       description: canteen.description || "",
-      status: canteen.status || "Tutup",
       hours: canteen.hours || "",
     });
-  }, [canteen]);
+  }, [
+    canteen?.description,
+    canteen?.hours,
+    canteen?.id,
+    canteen?.location,
+    canteen?.name,
+  ]);
 
   function change(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -79,7 +83,7 @@ export default function OwnerProfilePage() {
       <PageHeading
         eyebrow="Informasi usaha"
         title="Profil kantin"
-        description="Atur informasi yang ditampilkan kepada pelanggan dan status penerimaan pesanan."
+        description="Atur informasi kantin yang ditampilkan kepada pelanggan."
       />
       <div className="profile-card">
         <div className="profile-preview">
@@ -91,7 +95,7 @@ export default function OwnerProfilePage() {
               {values.location || "Lokasi kantin"}
             </small>
             <div style={{ marginTop: 8 }}>
-              <StatusBadge status={values.status} />
+              <StatusBadge status={canteen?.status || "Tutup"} />
             </div>
           </div>
         </div>
@@ -131,17 +135,6 @@ export default function OwnerProfilePage() {
                   onChange={(event) => change("hours", event.target.value)}
                   placeholder="08.00–16.00"
                 />
-              </FormField>
-              <FormField id="profile-status" label="Status kantin">
-                <select
-                  className="field-select"
-                  id="profile-status"
-                  value={values.status}
-                  onChange={(event) => change("status", event.target.value)}
-                >
-                  <option>Buka</option>
-                  <option>Tutup</option>
-                </select>
               </FormField>
               <div className="span-two">
                 <FormField id="profile-description" label="Deskripsi">

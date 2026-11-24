@@ -20,8 +20,10 @@ export default function OrderCard({ order, canteen, showCustomer = false }) {
             />
             {formatDate(order.createdAt)}
             {canteen ? ` · ${canteen.name}` : ""}
-            {showCustomer ? ` · ${order.customerName}` : ""}
           </p>
+          {showCustomer && (
+            <p className="order-customer-name">{order.customerName}</p>
+          )}
         </div>
         <StatusBadge status={displayStatus} />
       </div>

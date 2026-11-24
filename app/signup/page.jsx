@@ -26,14 +26,19 @@ export default function SignupPage() {
   const { registerStudent, registerOwner, notify } = useStore();
   const [values, setValues] = useState(initial);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
 
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }));
+    if (field === "confirmPassword" || field === "password") {
+      setConfirmPasswordError("");
+    }
   }
 
   async function submit(event) {
     event.preventDefault();
     if (values.password !== values.confirmPassword) {
+      setConfirmPasswordError("Konfirmasi kata sandi belum cocok.");
       notify("Konfirmasi kata sandi belum cocok.", "error");
       return;
     }
@@ -167,6 +172,7 @@ export default function SignupPage() {
               id="signup-confirm-password"
               label="Ulangi kata sandi"
               required
+              error={confirmPasswordError}
             >
               <input
                 className="field-input"

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ImagePlus, Save } from "lucide-react";
 import ConsoleShell from "@/components/ConsoleShell";
 import { Button, FormField, PageHeading } from "@/components/ui";
+import FoodImage from "@/components/FoodImage";
 import { useStore } from "@/context/StoreContext";
 import { CATEGORIES, normalizeCategory } from "@/lib/data";
 
@@ -27,12 +28,13 @@ export default function OwnerProductForm({ productId }) {
       )
     : null;
   const [missing, setMissing] = useState(false);
+  const initializedProductId = useRef(null);
   const [values, setValues] = useState({
     name: "",
     category: "makanan",
     description: "",
     price: "",
-    image: "/menu/Nasi_goreng.webp",
+    image: "/brand/image-placeholder.svg",
     available: true,
   });
   const [imageFile, setImageFile] = useState(null);
@@ -57,14 +59,17 @@ export default function OwnerProductForm({ productId }) {
       (item) => item.id === productId && item.canteenId === canteen?.id,
     );
     if (existing) {
-      setValues({
-        name: existing.name || "",
-        category: normalizeCategory(existing.category),
-        description: existing.description || "",
-        price: String(existing.price || ""),
-        image: existing.image || "/menu/Nasi_goreng.webp",
-        available: existing.available !== false,
-      });
+      if (initializedProductId.current !== productId) {
+        setValues({
+          name: existing.name || "",
+          category: normalizeCategory(existing.category),
+          description: existing.description || "",
+          price: String(existing.price || ""),
+          image: existing.image || "/brand/image-placeholder.svg",
+          available: existing.available !== false,
+        });
+        initializedProductId.current = productId;
+      }
       setMissing(false);
     } else if (hydrated) setMissing(true);
   }, [canteen?.id, editing, hydrated, productId, products]);
@@ -151,12 +156,14 @@ export default function OwnerProductForm({ productId }) {
                 </select>
               </FormField>
               <div className="span-two">
-                <FormField id="product-description" label="Deskripsi" required>
+                <FormField
+                  id="product-description"
+                  label="Deskripsi"
+                  hint="Opsional. Tambahkan informasi bahan atau keunikan produk."
+                >
                   <textarea
                     className="field-textarea"
                     id="product-description"
-                    required
-                    minLength={5}
                     maxLength={220}
                     value={values.description}
                     onChange={(event) =>
@@ -195,7 +202,7 @@ export default function OwnerProductForm({ productId }) {
                     }
                   />
                 </FormField>
-                <img
+                <FoodImage
                   className="product-image-preview"
                   src={imagePreview || values.image}
                   alt={values.name || "Pratinjau foto produk"}

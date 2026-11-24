@@ -13,6 +13,7 @@ import {
   ClipboardList,
   Menu,
   BadgeCheck,
+  MessageSquareText,
 } from "lucide-react";
 import { useState } from "react";
 import { useStore } from "@/context/StoreContext";
@@ -22,6 +23,7 @@ const adminNav = [
   { href: "/admin/applications", label: "Verifikasi", icon: BadgeCheck },
   { href: "/admin/owners", label: "Pemilik Kantin", icon: Users },
   { href: "/admin/canteens", label: "Kantin / UMKM", icon: Store },
+  { href: "/admin/feedback", label: "Kritik & Saran", icon: MessageSquareText },
 ];
 const ownerNav = [
   { href: "/owner", label: "Dashboard", icon: LayoutDashboard },

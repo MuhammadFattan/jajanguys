@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowRight,
   ClipboardList,
+  CircleHelp,
   Search,
   ShoppingBag,
   UserRound,
@@ -25,6 +26,7 @@ export default function Navbar() {
     { href: "/", label: "Beranda" },
     { href: "/search", label: "Cari" },
     { href: "/orders", label: "Riwayat" },
+    { href: "/faq", label: "Bantuan" },
   ];
   return (
     <header className="site-header">
@@ -78,6 +80,14 @@ export default function Navbar() {
           </Link>
         </div>
         <div className="mobile-header-actions">
+          <Link
+            href="/faq"
+            className="icon-button"
+            aria-label="FAQ, kritik, dan saran"
+            aria-current={pathname === "/faq" ? "page" : undefined}
+          >
+            <CircleHelp size={19} />
+          </Link>
           <Link
             href="/orders"
             className="icon-button"

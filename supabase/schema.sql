@@ -19,7 +19,7 @@ create table public.canteens (
   name text not null check (length(trim(name)) between 2 and 120),
   description text not null default '',
   location text not null check (length(trim(location)) between 2 and 180),
-  image text not null default '/menu/nasi-goreng.webp',
+  image text not null default '/brand/image-placeholder.svg',
   status text not null default 'Tutup' check (status in ('Buka', 'Tutup')),
   hours text not null default '',
   created_at timestamptz not null default now()
@@ -39,7 +39,7 @@ create table public.products (
   description text not null default '',
   category text not null check (category in ('makanan', 'minuman', 'lainnya')),
   price integer not null check (price between 500 and 500000),
-  image text not null default '/menu/nasi-goreng.webp',
+  image text not null default '/brand/image-placeholder.svg',
   available boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -361,7 +361,7 @@ begin
       'Menu yang diajukan saat pendaftaran usaha.',
       'makanan',
       regexp_replace(parsed.parts[2], '[^0-9]', '', 'g')::numeric,
-      '/menu/nasi-goreng.webp',
+      '/brand/image-placeholder.svg',
       true
     from public.owner_applications as application
     join public.canteens as canteen on canteen.owner_id = application.owner_id

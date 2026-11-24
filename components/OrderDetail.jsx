@@ -13,6 +13,7 @@ import {
   Store,
 } from "lucide-react";
 import {
+  Button,
   EmptyState,
   LoadingState,
   PageHeading,
@@ -21,13 +22,25 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { formatDate, formatRupiah } from "@/lib/utils";
 import QrisDownload from "@/components/QrisDownload";
+import StarRating from "@/components/StarRating";
 
 export default function OrderDetail({ orderId }) {
-  const { orders, canteens, currentUser, hydrated, submitPaymentProof } =
-    useStore();
+  const {
+    orders,
+    canteens,
+    currentUser,
+    hydrated,
+    submitPaymentProof,
+    cancelCustomerOrder,
+    submitOrderRating,
+    requestConfirmation,
+  } = useStore();
   const [success, setSuccess] = useState(false);
   const [paymentFile, setPaymentFile] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [canteenRating, setCanteenRating] = useState(0);
+  const [productRatings, setProductRatings] = useState({});
+  const [ratingBusy, setRatingBusy] = useState(false);
   useEffect(() => {
     setSuccess(
       new URLSearchParams(window.location.search).get("success") === "1",
@@ -81,6 +94,13 @@ export default function OrderDetail({ orderId }) {
   const cancelled = order.status === "Dibatalkan";
   const activeIndex = steps.indexOf(order.status);
   const serviceLabel = "Ambil di kantin";
+  const rateableProducts = [
+    ...new Map(
+      order.items
+        .filter((item) => item.productId)
+        .map((item) => [item.productId, item]),
+    ).values(),
+  ];
   async function uploadProof(event) {
     event.preventDefault();
     if (!paymentFile) return;
@@ -90,6 +110,37 @@ export default function OrderDetail({ orderId }) {
       if (saved) setPaymentFile(null);
     } finally {
       setUploading(false);
+    }
+  }
+  async function cancelOrder() {
+    const confirmed = await requestConfirmation({
+      title: "Batalkan pesanan?",
+      description:
+        "Pesanan yang dibatalkan tidak dapat dilanjutkan. Pembatalan hanya tersedia saat pesanan masih menunggu konfirmasi.",
+      confirmLabel: "Batalkan pesanan",
+      danger: true,
+    });
+    if (confirmed) await cancelCustomerOrder(order.id);
+  }
+  async function submitRating(event) {
+    event.preventDefault();
+    if (
+      !canteenRating ||
+      rateableProducts.some((item) => !productRatings[item.productId])
+    )
+      return;
+    setRatingBusy(true);
+    try {
+      await submitOrderRating(
+        order.id,
+        canteenRating,
+        rateableProducts.map((item) => ({
+          productId: item.productId,
+          rating: productRatings[item.productId],
+        })),
+      );
+    } finally {
+      setRatingBusy(false);
     }
   }
 
@@ -227,6 +278,87 @@ export default function OrderDetail({ orderId }) {
               ) : null}
             </section>
           )}
+          {order.status === "Menunggu" && (
+            <div className="order-cancel-action">
+              <Button variant="danger-ghost" onClick={cancelOrder}>
+                Batalkan pesanan
+              </Button>
+            </div>
+          )}
+          {order.status === "Selesai" &&
+            (order.canteenRating ? (
+              <section className="order-rating-section">
+                <h2>Rating terkirim</h2>
+                <p>Terima kasih sudah berbagi pengalaman.</p>
+                <div className="rating-row">
+                  <b>{canteen?.name || "Kantin"}</b>
+                  <StarRating
+                    value={order.canteenRating}
+                    label="Rating kantin"
+                    readOnly
+                  />
+                </div>
+                {rateableProducts.map((item) => {
+                  const rating = order.productRatings.find(
+                    (entry) => entry.productId === item.productId,
+                  )?.rating;
+                  return (
+                    <div className="rating-row" key={item.productId}>
+                      <b>{item.productName}</b>
+                      {rating ? (
+                        <StarRating
+                          value={rating}
+                          label={`Rating ${item.productName}`}
+                          readOnly
+                        />
+                      ) : (
+                        <span>Belum dinilai</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            ) : (
+              <form className="order-rating-section" onSubmit={submitRating}>
+                <h2>Beri rating pesanan</h2>
+                <p>Nilai kantin dan produk setelah pesanan selesai.</p>
+                <div className="rating-row">
+                  <b>{canteen?.name || "Kantin"}</b>
+                  <StarRating
+                    value={canteenRating}
+                    onChange={setCanteenRating}
+                    label="Rating kantin"
+                  />
+                </div>
+                {rateableProducts.map((item) => (
+                  <div className="rating-row" key={item.productId}>
+                    <b>{item.productName}</b>
+                    <StarRating
+                      value={productRatings[item.productId] || 0}
+                      onChange={(rating) =>
+                        setProductRatings((current) => ({
+                          ...current,
+                          [item.productId]: rating,
+                        }))
+                      }
+                      label={`Rating ${item.productName}`}
+                    />
+                  </div>
+                ))}
+                <Button
+                  type="submit"
+                  disabled={
+                    ratingBusy ||
+                    !canteenRating ||
+                    rateableProducts.some(
+                      (item) => !productRatings[item.productId],
+                    )
+                  }
+                >
+                  {ratingBusy ? "Mengirim rating..." : "Kirim rating"}
+                </Button>
+              </form>
+            ))}
         </section>
         <aside className="summary-card">
           <h2>Detail pesanan</h2>

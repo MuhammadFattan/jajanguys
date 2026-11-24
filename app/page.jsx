@@ -18,7 +18,7 @@ import ProductCard from "@/components/ProductCard";
 import FoodImage from "@/components/FoodImage";
 import { EmptyState, SectionHeading } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
-import { normalizeCategory } from "@/lib/data";
+import { normalizeCategory, sortByRating } from "@/lib/data";
 
 export default function HomePage() {
   const router = useRouter();
@@ -27,10 +27,13 @@ export default function HomePage() {
   const [category, setCategory] = useState("all");
   const visibleProducts = useMemo(
     () =>
-      products.filter(
-        (item) =>
-          item.available &&
-          (category === "all" || normalizeCategory(item.category) === category),
+      sortByRating(
+        products.filter(
+          (item) =>
+            item.available &&
+            (category === "all" ||
+              normalizeCategory(item.category) === category),
+        ),
       ),
     [category, products],
   );
@@ -108,16 +111,18 @@ export default function HomePage() {
           />
           {canteens.length ? (
             <div className="canteen-grid">
-              {canteens.slice(0, 3).map((canteen) => (
-                <CanteenCard
-                  key={canteen.id}
-                  canteen={canteen}
-                  productCount={
-                    products.filter((item) => item.canteenId === canteen.id)
-                      .length
-                  }
-                />
-              ))}
+              {sortByRating(canteens)
+                .slice(0, 3)
+                .map((canteen) => (
+                  <CanteenCard
+                    key={canteen.id}
+                    canteen={canteen}
+                    productCount={
+                      products.filter((item) => item.canteenId === canteen.id)
+                        .length
+                    }
+                  />
+                ))}
             </div>
           ) : (
             <EmptyState

@@ -7,13 +7,19 @@ self.addEventListener("push", (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title || "JajanGuys", {
-      body: payload.body || "Pesanan kamu sudah diperbarui.",
-      icon: "/brand/kantin-app-icon.png",
-      badge: "/brand/kantin-app-icon.png",
-      tag: payload.tag || "jajanguys-notification",
-      data: { url: payload.url || "/orders" },
-    }),
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        if (clients.some((client) => client.visibilityState === "visible"))
+          return;
+        return self.registration.showNotification(payload.title || "JajanGuys", {
+          body: payload.body || "Pesanan kamu sudah diperbarui.",
+          icon: "/brand/kantin-app-icon.png",
+          badge: "/brand/kantin-app-icon.png",
+          tag: payload.tag || "jajanguys-notification",
+          data: { url: payload.url || "/orders" },
+        });
+      }),
   );
 });
 
