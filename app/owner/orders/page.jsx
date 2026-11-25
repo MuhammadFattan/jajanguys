@@ -14,7 +14,6 @@ import { ORDER_TRANSITIONS } from "@/lib/data";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, formatRupiah } from "@/lib/utils";
 import NotificationPreferences from "@/components/NotificationPreferences";
-import PushNotificationSettings from "@/components/PushNotificationSettings";
 
 function nextAction(order) {
   if (order.status === "Menunggu") return ["Diproses", "Terima Pesanan"];
@@ -104,7 +103,6 @@ export default function OwnerOrdersPage() {
         description="Siapkan pesanan untuk diambil pelanggan setelah siap."
       />
       <NotificationPreferences />
-      <PushNotificationSettings />
       <div className="console-filter-row">
         <label className="filter-label" htmlFor="order-status-filter">
           Status

@@ -49,10 +49,6 @@ export default function PushNotificationSettings() {
       "PushManager" in window &&
       "Notification" in window &&
       Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY);
-    console.log("push check", {
-      hasKey: Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY),
-      isSecure: window.isSecureContext,
-    });
     setSupported(isSupported);
     if (!isSupported)
       return () => {
@@ -128,7 +124,12 @@ export default function PushNotificationSettings() {
       setSubscribed(true);
       notify("Push notification pesanan berhasil diaktifkan.");
     } catch (error) {
-      notify(error.message || "Push notification gagal diaktifkan.", "error");
+      const message = /push service error|AbortError/i.test(
+        error.message || error.name,
+      )
+        ? "Layanan push di perangkat ini tidak dapat dihubungi. Coba pakai Chrome, ganti jaringan, atau pastikan Google Play Services aktif."
+        : error.message || "Push notification gagal diaktifkan.";
+      notify(message, "error");
     } finally {
       setBusy(false);
     }
