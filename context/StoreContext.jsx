@@ -721,10 +721,6 @@ export function StoreProvider({ children }) {
           await notifyCanteenOfOrderActivity(orderId);
         } catch (error) {
           console.error("Notifikasi pesanan baru gagal dikirim.", error);
-          notify(
-            "Pesanan berhasil dibuat, tetapi notifikasi pemilik kantin gagal dikirim.",
-            "error",
-          );
         }
         return { id: orderId };
       } catch (error) {
