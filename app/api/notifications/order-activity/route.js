@@ -2,7 +2,9 @@ import {
   getActivePushRole,
   getAuthenticatedPushUser,
 } from "@/lib/notification-auth";
-import { sendWebPush } from "@/lib/web-push";
+
+import { sendPushToUser } from "@/lib/push-notification-delivery";
+
 import {
   claimPushDelivery,
   completePushDelivery,
@@ -13,11 +15,13 @@ export const runtime = "nodejs";
 
 export async function POST(request) {
   let body;
+
   try {
     body = await request.json();
   } catch {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 400 });
   }
+
   if (
     !body ||
     typeof body !== "object" ||
@@ -31,12 +35,19 @@ export async function POST(request) {
     );
   }
 
+  let admin;
+  let claim;
+
   try {
     const context = await getAuthenticatedPushUser(request);
+
     if (!context) {
       return Response.json({ error: "Sesi tidak valid." }, { status: 401 });
     }
-    const { user, admin } = context;
+
+    const { user } = context;
+    admin = context.admin;
+
     if ((await getActivePushRole(admin, user.id)) !== "student") {
       return Response.json(
         {
@@ -54,6 +65,7 @@ export async function POST(request) {
       .eq("id", body.orderId)
       .eq("user_id", user.id)
       .single();
+
     if (orderError) throw orderError;
 
     const { data: canteen, error: canteenError } = await admin
@@ -61,12 +73,15 @@ export async function POST(request) {
       .select("name, owner_id")
       .eq("id", order.canteen_id)
       .single();
+
     if (canteenError) throw canteenError;
 
     const isNewOrder =
       order.status === "Menunggu" &&
       Date.now() - new Date(order.created_at).getTime() < 5 * 60 * 1000;
+
     const isCancellation = order.status === "Dibatalkan";
+
     if (!isNewOrder && !isCancellation) {
       return Response.json(
         { error: "Aktivitas pesanan tidak dapat dikirim." },
@@ -74,25 +89,46 @@ export async function POST(request) {
       );
     }
 
-    const { data: subscriptions, error: subscriptionError } = await admin
-      .from("web_push_subscriptions")
-      .select("endpoint, subscription")
-      .eq("user_id", canteen.owner_id);
+    // Periksa kedua jalur notifikasi.
+    const [
+      { data: subscriptions, error: subscriptionError },
+      { data: devices, error: deviceError },
+    ] = await Promise.all([
+      admin
+        .from("web_push_subscriptions")
+        .select("endpoint")
+        .eq("user_id", canteen.owner_id),
+
+      admin
+        .from("device_push_tokens")
+        .select("token")
+        .eq("user_id", canteen.owner_id),
+    ]);
+
     if (subscriptionError) throw subscriptionError;
-    if (!subscriptions.length) {
-      return Response.json({ sent: 0, subscribed: false });
+    if (deviceError) throw deviceError;
+
+    if (!subscriptions.length && !devices.length) {
+      return Response.json({
+        sent: 0,
+        failed: 0,
+        subscribed: false,
+      });
     }
 
     const eventType = isNewOrder ? "order_created" : "order_cancelled";
+
     const eventKey = isNewOrder
       ? `order_created:${order.created_at}`
       : `order_cancelled:${order.updated_at}`;
-    const claim = await claimPushDelivery(admin, {
+
+    claim = await claimPushDelivery(admin, {
       order_id: order.id,
       recipient_id: canteen.owner_id,
       event_key: eventKey,
       event_type: eventType,
     });
+
     if (!claim.claimed) {
       return Response.json({
         sent: claim.sent,
@@ -104,79 +140,59 @@ export async function POST(request) {
     }
 
     const title = isNewOrder ? "Pesanan baru" : "Pesanan dibatalkan";
+
     const message = isNewOrder
       ? `${order.customer_name || "Pelanggan"} membuat pesanan di ${canteen.name}.`
       : `Pelanggan membatalkan pesanan dari ${canteen.name}.`;
 
-    // Hasil per perangkat:
-    //   true  -> terkirim
-    //   false -> endpoint kedaluwarsa (404/410), sudah dihapus; kondisi normal
-    //   throw -> gagal sungguhan
-    const results = await Promise.allSettled(
-      subscriptions.map(async (entry) => {
-        try {
-          await sendWebPush(entry.subscription, {
-            title,
-            body: message,
-            url: "/owner/orders",
-            tag: `order-activity-${order.id}`,
-          });
-          return true;
-        } catch (error) {
-          if (error.statusCode === 404 || error.statusCode === 410) {
-            const { error: deleteError } = await admin
-              .from("web_push_subscriptions")
-              .delete()
-              .eq("endpoint", entry.endpoint);
-            if (deleteError) throw deleteError;
-            return false;
-          }
-          console.error(
-            "Web Push delivery failed:",
-            error.statusCode || error.message,
-          );
-          throw error;
-        }
-      }),
-    );
-    const sent = results.filter(
-      (result) => result.status === "fulfilled" && result.value,
-    ).length;
-    const failed = results.filter(
-      (result) => result.status === "rejected",
-    ).length;
+    const result = await sendPushToUser({
+      admin,
+      userId: canteen.owner_id,
+      title,
+      body: message,
+      url: "/owner/orders",
+      tag: `order-activity-${order.id}`,
+    });
 
-    // Semua perangkat sudah kedaluwarsa: bukan error, tidak perlu retry.
-    if (!sent && !failed) {
-      try {
-        await completePushDelivery(admin, claim.id, 0, 0);
-      } catch (error) {
-        console.error("Could not record push delivery result:", error);
-      }
-      return Response.json({ sent: 0, subscribed: false });
+    if (!result.subscribed) {
+      await completePushDelivery(admin, claim.id, 0, 0);
+
+      return Response.json({
+        sent: 0,
+        failed: 0,
+        subscribed: false,
+      });
     }
 
-    // Gagal sungguhan di semua perangkat: lepas klaim agar bisa dicoba lagi.
-    if (!sent) {
-      try {
-        await releasePushDelivery(admin, claim.id);
-      } catch (error) {
-        console.error("Could not release failed push event:", error);
-      }
+    if (result.sent === 0 && result.failed > 0) {
+      await releasePushDelivery(admin, claim.id);
+
       return Response.json(
-        { error: "Push notification gagal dikirim ke pemilik kantin." },
+        {
+          error:
+            "FCM dan Web Push gagal mengirim notifikasi kepada pemilik kantin.",
+        },
         { status: 503 },
       );
     }
 
-    try {
-      await completePushDelivery(admin, claim.id, sent, failed);
-    } catch (error) {
-      console.error("Could not record push delivery result:", error);
-    }
-    return Response.json({ sent, failed, subscribed: true });
+    await completePushDelivery(admin, claim.id, result.sent, result.failed);
+
+    return Response.json({
+      ...result,
+      subscribed: true,
+    });
   } catch (error) {
     console.error("Order activity push error:", error);
+
+    if (admin && claim?.claimed) {
+      try {
+        await releasePushDelivery(admin, claim.id);
+      } catch (releaseError) {
+        console.error("Could not release push delivery claim:", releaseError);
+      }
+    }
+
     return Response.json(
       { error: "Push notification gagal dikirim." },
       { status: 503 },
