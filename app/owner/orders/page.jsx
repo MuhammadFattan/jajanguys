@@ -132,7 +132,9 @@ export default function OwnerOrdersPage() {
               <article className="console-order-card" key={order.id}>
                 <div className="console-order-head">
                   <div>
-                    <h3 className="console-order-number">Pesanan #{order.id}</h3>
+                    <h3 className="console-order-number">
+                      Pesanan #{order.id}
+                    </h3>
                     <strong className="console-order-customer">
                       {order.customerName}
                     </strong>
@@ -148,6 +150,24 @@ export default function OwnerOrdersPage() {
                         : order.status
                     }
                   />
+                </div>
+                <div className="console-order-items">
+                  {order.items.map((item, index) => (
+                    <div
+                      key={`${item.productId}-${index}`}
+                      className="console-order-item"
+                    >
+                      <span className="console-order-item-name">
+                        {item.productName} × {item.quantity}
+                      </span>
+                      <span>{formatRupiah(item.subtotal)}</span>
+                    </div>
+                  ))}
+                  {order.note && (
+                    <small className="order-note">
+                      <b>Catatan:</b> {order.note}
+                    </small>
+                  )}
                 </div>
                 <div className="order-fulfillment-summary order-payment-emphasis">
                   <b>Metode pembayaran</b>
@@ -169,24 +189,7 @@ export default function OwnerOrdersPage() {
                     Lihat screenshot bukti pembayaran
                   </a>
                 )}
-                <div className="console-order-items">
-                  {order.items.map((item, index) => (
-                    <div
-                      key={`${item.productId}-${index}`}
-                      className="console-order-item"
-                    >
-                      <span className="console-order-item-name">
-                        {item.productName} × {item.quantity}
-                      </span>
-                      <span>{formatRupiah(item.subtotal)}</span>
-                    </div>
-                  ))}
-                  {order.note && (
-                    <small className="order-note">
-                      <b>Catatan:</b> {order.note}
-                    </small>
-                  )}
-                </div>
+
                 <div className="console-order-foot">
                   <strong>Total {formatRupiah(order.total)}</strong>
                   <div className="console-order-actions">

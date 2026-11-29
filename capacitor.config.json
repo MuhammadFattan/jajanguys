@@ -1,0 +1,8 @@
+﻿{
+  "appId": "com.jajanguys.app",
+  "appName": "JajanGuys",
+  "webDir": "www",
+  "server": {
+    "url": "https://jajanguys.vercel.app"
+  }
+}
