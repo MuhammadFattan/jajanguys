@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">JajanGuys</string>
+    <string name="title_activity_main">JajanGuys</string>
+    <string name="package_name">com.jajanguys.app</string>
+    <string name="custom_url_scheme">com.jajanguys.app</string>
+</resources>

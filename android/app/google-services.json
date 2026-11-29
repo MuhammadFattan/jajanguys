@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "201299575621",
+    "project_id": "jajanguys",
+    "storage_bucket": "jajanguys.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:201299575621:android:3142fec18e48d1eb56f42c",
+        "android_client_info": {
+          "package_name": "com.jajanguys.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_JSZNOiHblFjD_7OQKeZ57HFsQHm1jCs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
