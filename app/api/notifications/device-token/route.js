@@ -15,7 +15,6 @@ async function getPushContext(request) {
   }
 
   const { user, admin } = context;
-
   const role = await getActivePushRole(admin, user.id);
 
   if (!["student", "owner"].includes(role)) {
