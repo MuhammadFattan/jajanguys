@@ -183,13 +183,22 @@ export async function POST(request) {
       subscribed: true,
     });
   } catch (error) {
-    console.error("Order activity push error:", error);
+    console.error("ORDER_ACTIVITY_ERROR", {
+      message: error?.message,
+      code: error?.code,
+      statusCode: error?.statusCode,
+      name: error?.name,
+      stack: error?.stack,
+    });
 
     if (admin && claim?.claimed) {
       try {
         await releasePushDelivery(admin, claim.id);
       } catch (releaseError) {
-        console.error("Could not release push delivery claim:", releaseError);
+        console.error("PUSH_RELEASE_ERROR", {
+          message: releaseError?.message,
+          code: releaseError?.code,
+        });
       }
     }
 
