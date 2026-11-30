@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import { ConfirmHost, ToastHost } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import NativePushManager from "@/components/NativePushManager";
+import NotificationChannelManager from "@/components/NotificationChannelManager";
 
 export default function GlobalChrome({ children }) {
   const pathname = usePathname() || "/";
@@ -14,6 +15,7 @@ export default function GlobalChrome({ children }) {
   return (
     <>
       <NativePushManager />
+      <NotificationChannelManager />
       {!isConsole && <Navbar />}
       {backendStatus !== "ready" && (
         <div className="backend-notice" role="status">
