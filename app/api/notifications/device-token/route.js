@@ -26,7 +26,7 @@ async function getPushContext(request) {
     };
   }
 
-  return { user, admin };
+  return { user, admin, role };
 }
 
 async function readBody(request) {
@@ -74,8 +74,13 @@ export async function POST(request) {
 
   if (context.error) return context.error;
 
-  const { user, admin } = context;
+  const { user, admin, role } = context;
 
+  console.log("FCM_TOKEN_REGISTRATION_ATTEMPT", {
+    userId: user.id,
+    role,
+    tokenSuffix: body.token.slice(-8),
+  });
   const { error } = await admin.from("device_push_tokens").upsert(
     {
       user_id: user.id,
@@ -85,6 +90,11 @@ export async function POST(request) {
     },
     { onConflict: "token" },
   );
+
+  console.log("FCM_TOKEN_REGISTRATION_SUCCESS", {
+    userId: user.id,
+    role,
+  });
 
   if (error) {
     console.error("FCM token registration failed:", error);
