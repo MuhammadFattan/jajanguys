@@ -22,6 +22,10 @@ export default function NativePushManager() {
 
       if (lastSavedKey === saveKey) return;
 
+      const { data } = await supabase.auth.getUser();
+
+      console.log("SAVING FCM TOKEN FOR USER:", data.user?.id);
+
       try {
         const response = await fetch("/api/notifications/device-token", {
           method: "POST",
@@ -54,6 +58,12 @@ export default function NativePushManager() {
             latestToken = token.value;
 
             const { data, error } = await supabase.auth.getSession();
+
+            console.log("FCM REGISTRATION SESSION:", {
+              userId: data.session?.user?.id,
+              email: data.session?.user?.email,
+              hasToken: Boolean(latestToken),
+            });
 
             if (error) {
               console.error("Gagal mengambil sesi:", error);
