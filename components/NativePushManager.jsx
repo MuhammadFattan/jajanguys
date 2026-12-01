@@ -10,61 +10,109 @@ export default function NativePushManager() {
     if (Capacitor.getPlatform() !== "android") return;
 
     let active = true;
+    let latestToken = null;
+    let lastSavedKey = null;
 
-    const registerPush = async () => {
+    const supabase = getSupabaseClient();
+
+    const saveToken = async (accessToken) => {
+      if (!active || !latestToken || !accessToken) return;
+
+      const saveKey = `${accessToken}:${latestToken}`;
+
+      if (lastSavedKey === saveKey) return;
+
       try {
-        let permission = await PushNotifications.checkPermissions();
+        const response = await fetch("/api/notifications/device-token", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            token: latestToken,
+            platform: "android",
+          }),
+        });
 
-        if (permission.receive !== "granted") {
-          permission = await PushNotifications.requestPermissions();
+        if (!response.ok) {
+          throw new Error("Gagal menyimpan token FCM.");
         }
 
-        if (permission.receive !== "granted" || !active) return;
-
-        await PushNotifications.register();
+        lastSavedKey = saveKey;
+        console.log("FCM token berhasil disimpan.");
       } catch (error) {
-        console.error("Push registration error:", error);
+        console.error("Token registration failed:", error);
       }
     };
 
-    const registrationListener = PushNotifications.addListener(
-      "registration",
-      async (token) => {
-        if (!active) return;
+    const initialize = async () => {
+      try {
+        const registrationListener = await PushNotifications.addListener(
+          "registration",
+          async (token) => {
+            latestToken = token.value;
 
-        try {
-          const supabase = getSupabaseClient();
-          const { data } = await supabase.auth.getSession();
-          const accessToken = data.session?.access_token;
+            const { data, error } = await supabase.auth.getSession();
 
-          if (!accessToken) return;
+            if (error) {
+              console.error("Gagal mengambil sesi:", error);
+              return;
+            }
 
-          const response = await fetch("/api/notifications/device-token", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({
-              token: token.value,
-              platform: "android",
-            }),
-          });
+            await saveToken(data.session?.access_token);
+          },
+        );
 
-          if (!response.ok) {
-            throw new Error("Gagal menyimpan token FCM.");
-          }
-        } catch (error) {
-          console.error("Token registration failed:", error);
+        const registrationErrorListener = await PushNotifications.addListener(
+          "registrationError",
+          (error) => {
+            console.error("FCM registration error:", error);
+          },
+        );
+
+        const { data: authData } = supabase.auth.onAuthStateChange(
+          async (_event, session) => {
+            if (session?.access_token) {
+              await saveToken(session.access_token);
+            } else {
+              lastSavedKey = null;
+            }
+          },
+        );
+
+        const permission = await PushNotifications.checkPermissions();
+
+        const result =
+          permission.receive === "granted"
+            ? permission
+            : await PushNotifications.requestPermissions();
+
+        if (active && result.receive === "granted") {
+          await PushNotifications.register();
         }
-      },
-    );
 
-    registerPush();
+        return () => {
+          registrationListener.remove();
+          registrationErrorListener.remove();
+          authData.subscription.unsubscribe();
+        };
+      } catch (error) {
+        console.error("Push initialization error:", error);
+      }
+    };
+
+    let cleanup;
+
+    initialize().then((removeListeners) => {
+      cleanup = removeListeners;
+
+      if (!active) cleanup?.();
+    });
 
     return () => {
       active = false;
-      registrationListener.then((listener) => listener.remove());
+      cleanup?.();
     };
   }, []);
 
