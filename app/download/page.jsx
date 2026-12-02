@@ -1,59 +1,22 @@
+import DownloadClient from "./DownloadClient";
 
-"use client";
+const release = {
+  hasApk: true,
+  version: "Android",
+  name: "JajanGuys",
+  downloadUrl: "/download/jajanguys.apk",
+  fileName: "jajanguys.apk",
+  body: `# Update dan Penyempurnaan Fitur JajanGuys
 
-import { useEffect } from "react";
+Melakukan pengembangan dan penyempurnaan aplikasi JajanGuys dengan berfokus pada peningkatan fungsionalitas, pengalaman pengguna, dan stabilitas sistem. Pembaruan mencakup perbaikan sistem notifikasi real-time, fitur pembatalan pesanan, validasi formulir, serta pengelolaan data yang lebih fleksibel.
+
+Pengembangan juga mencakup penambahan fitur FAQ, kritik dan saran, rating UMKM dan produk, serta pengurutan berdasarkan penilaian pelanggan. Selain itu, dilakukan optimalisasi sinkronisasi data menggunakan Supabase Realtime, penyempurnaan tampilan dashboard pemilik kantin, dan perubahan alur login agar pemilik kantin langsung diarahkan ke halaman dashboard.
+
+Seluruh perubahan diterapkan dengan mempertahankan struktur dan fitur aplikasi yang sudah tersedia, serta memperhatikan integrasi Supabase, keamanan data melalui Row Level Security (RLS), dan kompatibilitas tampilan pada perangkat desktop maupun mobile.
+
+**Tujuan utama:** Meningkatkan kualitas JajanGuys menjadi sistem pemesanan kantin yang lebih interaktif, responsif, informatif, aman, dan nyaman digunakan oleh pelanggan, pemilik kantin, maupun admin.`,
+};
 
 export default function DownloadPage() {
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const link = document.createElement("a");
-
-      link.href = "/downloads/JajanGuys.apk";
-      link.download = "JajanGuys.apk";
-
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    }, 700);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        alignItems: "center",
-        textAlign: "center",
-        padding: "24px",
-      }}
-    >
-      <h1>Download JajanGuys</h1>
-
-      <p>
-        Pengunduhan aplikasi sedang dimulai.
-        Jika tidak berjalan otomatis, tekan tombol berikut.
-      </p>
-
-      <a
-        href="/downloads/JajanGuys.apk"
-        download="JajanGuys.apk"
-        style={{
-          display: "inline-block",
-          padding: "14px 24px",
-          background: "#F97316",
-          color: "white",
-          borderRadius: "12px",
-          textDecoration: "none",
-          fontWeight: "bold",
-          marginTop: "16px",
-        }}
-      >
-        Download JajanGuys
-      </a>
-    </main>
-  );
+  return <DownloadClient release={release} />;
 }
