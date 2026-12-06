@@ -3,6 +3,7 @@
   "appName": "JajanGuys",
   "webDir": "www",
   "server": {
-    "url": "https://jajanguys.vercel.app"
+    "url": "https://jajanguys-5ucpxe4io-muhammad-fattans-projects.vercel.app/",
+    "cleartext": false
   }
 }
