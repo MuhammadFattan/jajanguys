@@ -26,6 +26,7 @@ export default function CheckoutPage() {
     note: "",
     fulfillmentMethod: "pickup",
     paymentMethod: "cash",
+    termsAccepted: false,
   });
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
@@ -53,6 +54,8 @@ export default function CheckoutPage() {
       nextErrors.name = "Nama pemesan minimal 2 karakter.";
     if (values.phone.trim().length < 8)
       nextErrors.phone = "Nomor telepon minimal 8 karakter.";
+    if (!values.termsAccepted)
+      nextErrors.termsAccepted = "Setujui ringkasan pesanan sebelum membuat pesanan.";
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
       return;
@@ -257,6 +260,20 @@ export default function CheckoutPage() {
               </span>
             </div>
           ) : null}
+          <div className="consent-block checkout-consent">
+            <label>
+              <input
+                type="checkbox"
+                required
+                checked={values.termsAccepted}
+                onChange={(event) => update("termsAccepted", event.target.checked)}
+              />
+              <span>
+                Saya memeriksa total pesanan dan menyetujui bahwa tidak ada biaya tambahan yang ditampilkan selain total di ringkasan.
+              </span>
+            </label>
+            {errors.termsAccepted && <small className="field-error">{errors.termsAccepted}</small>}
+          </div>
           <div className="pickup-selected">
             <span>
               <Store size={17} />

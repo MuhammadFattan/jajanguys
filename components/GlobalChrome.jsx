@@ -6,6 +6,7 @@ import { ConfirmHost, ToastHost } from "@/components/ui";
 import { useStore } from "@/context/StoreContext";
 import NativePushManager from "@/components/NativePushManager";
 import NotificationChannelManager from "@/components/NotificationChannelManager";
+import CookieConsent from "@/components/CookieConsent";
 
 export default function GlobalChrome({ children }) {
   const pathname = usePathname() || "/";
@@ -14,6 +15,7 @@ export default function GlobalChrome({ children }) {
   const { backendStatus, backendError } = useStore();
   return (
     <>
+      <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
       <NativePushManager />
       <NotificationChannelManager />
       {!isConsole && <Navbar />}
@@ -29,19 +31,26 @@ export default function GlobalChrome({ children }) {
           <span>{backendError || "Memuat data aplikasi."}</span>
         </div>
       )}
-      <main className={isConsole ? "console-main" : "storefront-main"}>
+      <main id="main-content" className={isConsole ? "console-main" : "storefront-main"}>
         {children}
       </main>
       {!isConsole && (
         <footer className="site-footer">
           <div className="footer-inner">
             <span>© 2026 JajanGuys</span>
-            <span>UMKM lokal, semangat kampus.</span>
+            <nav aria-label="Tautan kebijakan" className="footer-links">
+              <a href="/privacy">Privasi</a>
+              <a href="/terms">Ketentuan</a>
+              <a href="/refund-policy">Pembatalan & Refund</a>
+              <a href="/cookie-policy">Cookie</a>
+              <button type="button" onClick={() => window.dispatchEvent(new Event("jajanguys-open-cookie-settings"))}>Pengaturan Cookie</button>
+            </nav>
           </div>
         </footer>
       )}
       <ToastHost />
       <ConfirmHost />
+      <CookieConsent />
     </>
   );
 }

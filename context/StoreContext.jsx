@@ -700,6 +700,10 @@ export function StoreProvider({ children }) {
         return null;
       }
       if (!cart.length) return null;
+      if (!form.termsAccepted) {
+        notify("Setujui ringkasan pesanan sebelum membuat pesanan.", "error");
+        return null;
+      }
       try {
         const supabase = getSupabaseClient();
         const orderId = throwOnError(
@@ -712,6 +716,7 @@ export function StoreProvider({ children }) {
             p_phone: form.phone.trim(),
             p_note: form.note.trim(),
             p_payment_method: form.paymentMethod,
+            p_checkout_consent: true,
           }),
         );
         setCart([]);
@@ -1331,6 +1336,13 @@ export function StoreProvider({ children }) {
               username: values.username.trim().toLowerCase(),
               phone: values.phone.trim(),
               role: "student",
+              terms_accepted: values.termsAccepted ? "true" : "false",
+              privacy_accepted: values.privacyAccepted ? "true" : "false",
+              age_confirmed: values.ageConfirmed ? "true" : "false",
+              terms_version: "1.0",
+              privacy_version: "1.0",
+              age_version: "1.0",
+              marketing_consent: values.marketingConsent ? "true" : "false",
             },
           },
         });
@@ -1368,6 +1380,13 @@ export function StoreProvider({ children }) {
               location: values.location.trim(),
               description: (values.description || "").trim(),
               products_list: values.products.trim(),
+              terms_accepted: values.termsAccepted ? "true" : "false",
+              privacy_accepted: values.privacyAccepted ? "true" : "false",
+              age_confirmed: values.ageConfirmed ? "true" : "false",
+              terms_version: "1.0",
+              privacy_version: "1.0",
+              age_version: "1.0",
+              marketing_consent: values.marketingConsent ? "true" : "false",
             },
           },
         });

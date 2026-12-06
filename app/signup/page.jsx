@@ -19,6 +19,10 @@ const initial = {
   location: "",
   description: "",
   products: "",
+  termsAccepted: false,
+  privacyAccepted: false,
+  ageConfirmed: false,
+  marketingConsent: false,
 };
 
 export default function SignupPage() {
@@ -37,6 +41,10 @@ export default function SignupPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (!values.termsAccepted || !values.privacyAccepted || !values.ageConfirmed) {
+      notify("Setujui ketentuan, kebijakan privasi, dan konfirmasi usia sebelum membuat akun.", "error");
+      return;
+    }
     if (values.password !== values.confirmPassword) {
       setConfirmPasswordError("Konfirmasi kata sandi belum cocok.");
       notify("Konfirmasi kata sandi belum cocok.", "error");
@@ -258,6 +266,43 @@ export default function SignupPage() {
               </div>
             </>
           )}
+          <div className="consent-block">
+            <label>
+              <input
+                type="checkbox"
+                required
+                checked={values.ageConfirmed}
+                onChange={(event) => update("ageConfirmed", event.target.checked)}
+              />
+              <span>Saya menyatakan berusia minimal 13 tahun.</span>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                required
+                checked={values.termsAccepted}
+                onChange={(event) => update("termsAccepted", event.target.checked)}
+              />
+              <span>Saya telah membaca dan menyetujui <Link href="/terms" target="_blank">Ketentuan Layanan</Link>.</span>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                required
+                checked={values.privacyAccepted}
+                onChange={(event) => update("privacyAccepted", event.target.checked)}
+              />
+              <span>Saya telah membaca <Link href="/privacy" target="_blank">Kebijakan Privasi</Link> dan memahami penggunaan data untuk layanan ini.</span>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={values.marketingConsent}
+                onChange={(event) => update("marketingConsent", event.target.checked)}
+              />
+              <span>Opsional: izinkan komunikasi pemasaran. Tidak diperlukan untuk membuat akun.</span>
+            </label>
+          </div>
           <Button
             type="submit"
             size="lg"

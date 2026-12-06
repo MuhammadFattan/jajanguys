@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package com.jajanguys.app;
 
 import android.os.Bundle;
 import android.webkit.WebView;

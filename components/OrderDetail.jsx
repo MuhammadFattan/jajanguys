@@ -289,6 +289,7 @@ export default function OrderDetail({ orderId }) {
             (order.canteenRating ? (
               <section className="order-rating-section">
                 <h2>Rating terkirim</h2>
+                <p>Rating ini berasal dari pesanan terverifikasi yang telah selesai.</p>
                 <p>Terima kasih sudah berbagi pengalaman.</p>
                 <div className="rating-row">
                   <b>{canteen?.name || "Kantin"}</b>
@@ -321,6 +322,7 @@ export default function OrderDetail({ orderId }) {
             ) : (
               <form className="order-rating-section" onSubmit={submitRating}>
                 <h2>Beri rating pesanan</h2>
+                <p>Rating hanya tersedia untuk pesanan milik Anda yang telah selesai. Setiap pesanan dapat diberi rating satu kali.</p>
                 <p>Nilai kantin dan produk setelah pesanan selesai.</p>
                 <div className="rating-row">
                   <b>{canteen?.name || "Kantin"}</b>

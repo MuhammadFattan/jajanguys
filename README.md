@@ -22,7 +22,11 @@ Marketplace kantin kampus berbasis Next.js. Katalog, akun, pemilik, dan pesanan 
    [`20261123220000_product_images_rls_fix.sql`](./supabase/migrations/20261123220000_product_images_rls_fix.sql),
    [`20261124060000_canteen_profile_images.sql`](./supabase/migrations/20261124060000_canteen_profile_images.sql),
    [`20261124210000_realtime_feedback_ratings.sql`](./supabase/migrations/20261124210000_realtime_feedback_ratings.sql),
-   dan [`20261124211500_push_idempotency_history.sql`](./supabase/migrations/20261124211500_push_idempotency_history.sql).
+   [`20261124211500_push_idempotency_history.sql`](./supabase/migrations/20261124211500_push_idempotency_history.sql),
+   [`20261125060000_web_push_subscription_shape_check.sql`](./supabase/migrations/20261125060000_web_push_subscription_shape_check.sql),
+   [`20261125060100_web_push_events_no_devices_status.sql`](./supabase/migrations/20261125060100_web_push_events_no_devices_status.sql),
+   [`20261129100000_tabel_and_integration_server.sql`](./supabase/migrations/20261129100000_tabel_and_integration_server.sql),
+   dan [`20261203120000_privacy_consent_account_deletion.sql`](./supabase/migrations/20261203120000_privacy_consent_account_deletion.sql).
 3. Di **Authentication → URL Configuration**, set **Site URL** ke `https://jajanguys.vercel.app` dan tambahkan `https://jajanguys.vercel.app/login` serta `https://jajanguys.vercel.app/reset-password` sebagai redirect yang diizinkan. Pastikan template konfirmasi email menggunakan tautan `{{ .ConfirmationURL }}` agar Supabase meneruskan pengguna ke URL callback tersebut.
 4. Di pengaturan Authentication, atur konfirmasi email dan SMTP sesuai kebutuhan produksi. Pembatasan pengiriman email bawaan Supabase dapat menyebabkan `Email rate limit exceeded`, terutama jika banyak pendaftaran/percobaan dalam waktu singkat. Gunakan SMTP khusus yang sudah terverifikasi dan naikkan batas pengiriman yang tersedia di pengaturan Supabase; pembatas tersebut tidak dapat dinaikkan dari kode aplikasi.
 5. Daftarkan akun admin awal melalui pendaftaran aplikasi. Setelah akun tercatat di Supabase, ubah role akun tersebut dari SQL Editor:

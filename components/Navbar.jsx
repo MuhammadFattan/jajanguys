@@ -21,7 +21,9 @@ export default function Navbar() {
       ? "/owner/profile"
       : currentUser?.role === "admin"
         ? "/admin"
-        : "/login";
+        : currentUser
+          ? "/account"
+          : "/login";
   const links = [
     { href: "/", label: "Beranda" },
     { href: "/search", label: "Cari" },
