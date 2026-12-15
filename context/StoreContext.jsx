@@ -699,9 +699,12 @@ export function StoreProvider({ children }) {
         );
         return null;
       }
+
       if (!cart.length) return null;
+
       try {
         const supabase = getSupabaseClient();
+
         const orderId = throwOnError(
           await supabase.rpc("place_order", {
             p_items: cart.map((item) => ({
@@ -712,16 +715,20 @@ export function StoreProvider({ children }) {
             p_phone: form.phone.trim(),
             p_note: form.note.trim(),
             p_payment_method: form.paymentMethod,
+            p_checkout_consent: form.checkoutConsent === true,
           }),
         );
+
         setCart([]);
         await refreshData(currentUser.id);
         notify("Pesanan berhasil dibuat.");
+
         try {
           await notifyCanteenOfOrderActivity(orderId);
         } catch (error) {
           console.error("Notifikasi pesanan baru gagal dikirim.", error);
         }
+
         return { id: orderId };
       } catch (error) {
         notify(error.message || "Pesanan tidak dapat dibuat.", "error");

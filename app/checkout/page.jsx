@@ -26,6 +26,7 @@ export default function CheckoutPage() {
     note: "",
     fulfillmentMethod: "pickup",
     paymentMethod: "cash",
+    checkoutConsent: false,
   });
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
@@ -59,6 +60,13 @@ export default function CheckoutPage() {
     }
     setSubmitting(true);
     try {
+      if (!values.checkoutConsent) {
+        setErrors((current) => ({
+          ...current,
+          checkoutConsent: "Persetujuan ringkasan pesanan diperlukan.",
+        }));
+        return;
+      }
       const order = await placeOrder(values);
       if (order) router.push(`/orders/${order.id}?success=1`);
     } finally {
@@ -290,8 +298,10 @@ export default function CheckoutPage() {
             )}
           </Button>
         </form>
+
         <aside className="summary-card">
           <h2>Ringkasan pesanan</h2>
+
           <div className="product-info-box" style={{ margin: "0 0 14px" }}>
             <FoodImage src={canteen?.image} alt={canteen?.name} />
             <span>
@@ -302,6 +312,7 @@ export default function CheckoutPage() {
               </small>
             </span>
           </div>
+
           {items.map(({ line, product }) => (
             <div key={product.id} className="checkout-summary-item">
               <span>
@@ -310,10 +321,29 @@ export default function CheckoutPage() {
               <b>{formatRupiah(product.price * line.quantity)}</b>
             </div>
           ))}
+
           <div className="summary-row summary-total">
             <span>Total</span>
             <strong>{formatRupiah(total)}</strong>
           </div>
+
+          <label className="checkout-consent">
+            <input
+              type="checkbox"
+              checked={values.checkoutConsent}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  checkoutConsent: event.target.checked,
+                }))
+              }
+            />
+            <span>
+              Saya telah memeriksa ringkasan pesanan dan menyetujui detail
+              pesanan sebelum melakukan pemesanan.
+            </span>
+          </label>
+
           <p className="summary-helper">
             {values.paymentMethod === "qris"
               ? "Pesanan QRIS diproses setelah screenshot pembayaran dikirim."

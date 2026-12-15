@@ -3491,3 +3491,44 @@ button {
     gap: 5px;
   }
 }
+
+
+.checkout-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 18px 0 14px;
+  padding: 13px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  background: var(--surface-secondary, #f9fafb);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.checkout-consent:has(input:checked) {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.checkout-consent input {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: #16a34a;
+  cursor: pointer;
+}
+
+.checkout-consent span {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary, #374151);
+}
+
+.summary-helper {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary, #6b7280);
+}
